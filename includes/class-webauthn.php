@@ -55,7 +55,7 @@ class Botvanguard_WebAuthn {
 		return array( 'challenge' => self::b64u( $challenge ), 'rp' => array( 'name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), 'id' => self::rp_id() ),
 			'user' => array( 'id' => self::b64u( hash_hmac( 'sha256', 'u' . $user->ID, wp_salt( 'auth' ), true ) ), 'name' => $user->user_login, 'displayName' => $user->display_name ),
 			'pubKeyCredParams' => array( array( 'type' => 'public-key', 'alg' => -7 ), array( 'type' => 'public-key', 'alg' => -257 ) ),
-			'authenticatorSelection' => array( 'residentKey' => 'preferred', 'userVerification' => 'preferred' ), 'attestation' => 'none', 'timeout' => 120000,
+			'authenticatorSelection' => array( 'residentKey' => Botvanguard_Hardening::get( 'pk_login' ) ? 'required' : 'preferred', 'userVerification' => Botvanguard_Hardening::get( 'pk_login' ) ? 'required' : 'preferred' ), 'attestation' => 'none', 'timeout' => 120000,
 			'excludeCredentials' => array_map( function ( $c ) { return array( 'type' => 'public-key', 'id' => $c['id'] ); }, $exclude ) );
 	}
 

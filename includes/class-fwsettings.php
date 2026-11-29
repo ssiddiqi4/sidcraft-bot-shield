@@ -75,7 +75,7 @@ class Botvanguard_FwSettings {
 	public static function effective_mode() {
 		$s = self::all();
 		if ( 'learning' === $s['waf_mode'] && ! $s['waf_since'] ) { $s['waf_since'] = time(); update_option( self::OPTION, $s ); } // the week starts the first time the firewall runs.
-		if ( 'learning' === $s['waf_mode'] && $s['waf_since'] && time() - (int) $s['waf_since'] > 7 * DAY_IN_SECONDS ) { return 'enabled'; }
+		if ( 'learning' === $s['waf_mode'] && $s['waf_since'] && time() - (int) $s['waf_since'] >= max( 0, (int) Botvanguard_Hardening::get( 'learn_days' ) ) * DAY_IN_SECONDS ) { return 'enabled'; }
 		return $s['waf_mode'];
 	}
 

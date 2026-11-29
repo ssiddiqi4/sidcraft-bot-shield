@@ -25,11 +25,11 @@ class Botvanguard_Admin {
 
 	public static function links( $l ) { array_unshift( $l, '<a href="' . esc_url( admin_url( 'admin.php?page=botvanguard-settings' ) ) . '">' . esc_html__( 'Settings', 'botvanguard' ) . '</a>', '<a href="' . esc_url( admin_url( 'admin.php?page=botvanguard' ) ) . '">' . esc_html__( 'Dashboard', 'botvanguard' ) . '</a>' ); return $l; }
 
-	const TABS = array( 'dashboard', 'settings', 'firewall', 'ddos', 'login', 'scan', 'log' );
+	const TABS = array( 'dashboard', 'settings', 'firewall', 'ddos', 'login', 'hardening', 'scan', 'activity', 'log' );
 
 	/** Own menu in the WordPress dashboard, with one entry per screen. */
 	public static function menu() {
-		$labels = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
+		$labels = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
 		add_menu_page( 'Sidcraft BotVanguard', 'Sidcraft BotVanguard', 'manage_options', 'botvanguard', array( __CLASS__, 'page' ), 'dashicons-shield', 81 );
 		foreach ( $labels as $tab => $label ) {
 			add_submenu_page( 'botvanguard', 'Sidcraft BotVanguard: ' . $label, $label, 'manage_options', 'dashboard' === $tab ? 'botvanguard' : 'botvanguard-' . $tab, array( __CLASS__, 'page' ) );
@@ -71,7 +71,7 @@ class Botvanguard_Admin {
 		$base = admin_url( 'admin.php?page=botvanguard' );
 		echo '<div class="wrap"><h1>Sidcraft BotVanguard</h1>';
 		if ( 'dashboard' === $tab ) { self::cards(); }
-		$tabs = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
+		$tabs = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
 		echo '<h2 class="nav-tab-wrapper">';
 		foreach ( $tabs as $tk => $tl ) { echo '<a class="nav-tab ' . ( $tk === $tab ? 'nav-tab-active' : '' ) . '" href="' . esc_url( 'dashboard' === $tk ? $base : $base . '-' . $tk ) . '">' . esc_html( $tl ) . '</a>'; }
 		echo '</h2>';
@@ -80,6 +80,8 @@ class Botvanguard_Admin {
 		if ( 'firewall' === $tab ) { Botvanguard_SecureAdmin::firewall_tab( $base ); echo '</div>'; return; }
 		if ( 'login' === $tab ) { Botvanguard_SecureAdmin::login_tab( $base ); echo '</div>'; return; }
 		if ( 'scan' === $tab ) { Botvanguard_SecureAdmin::scan_tab( $base ); echo '</div>'; return; }
+		if ( 'hardening' === $tab ) { Botvanguard_HardAdmin::hardening_tab(); echo '</div>'; return; }
+		if ( 'activity' === $tab ) { Botvanguard_HardAdmin::activity_tab( $base ); echo '</div>'; return; }
 		if ( 'log' === $tab ) { self::log_tab( $base ); echo '</div>'; return; }
 		echo '<p>' . esc_html__( 'Lets search engines and AI assistants in, and keeps scrapers, scripts, scanners and fake bots out. Visitors who look like normal browsers are never blocked, and neither are logged-in users.', 'botvanguard' ) . '</p>';
 		echo '<form method="post" action="options.php">'; settings_fields( 'sidcraft_botshield_group' );
@@ -119,7 +121,8 @@ class Botvanguard_Admin {
 		$geo = Botvanguard_Geo::detect( Botvanguard_Guard::client_ip() );
 		$src = '' !== $geo[0] ? sprintf( /* translators: 1: country code, 2: where it came from */ __( 'Your country right now: %1$s (from %2$s)', 'botvanguard' ), $geo[0], $geo[1] ) : __( 'No country source found yet. Ask your host or Cloudflare to send the visitor country, or upload a country database below. Until then every visitor counts as “country unknown”.', 'botvanguard' );
 		echo '<p class="description"><strong>' . esc_html( $src ) . '</strong></p>';
-		echo '<p class="description">' . esc_html__( 'Country is read from Cloudflare, CloudFront or your server when available, otherwise from the country database file below. Logged-in users are never blocked.', 'botvanguard' ) . '</p></td></tr>';
+		echo '<p class="description">' . esc_html__( 'Country is read from Cloudflare, CloudFront or your server when available, otherwise from the country database file below. Logged-in users are never blocked.', 'botvanguard' ) . '</p>';
+		echo '<p><label for="sbs-geomsg"><strong>' . esc_html__( 'Message to blocked visitors', 'botvanguard' ) . '</strong></label><br><textarea id="sbs-geomsg" name="' . esc_attr( $O ) . '[geo_message]" rows="3" cols="60" maxlength="500" placeholder="' . esc_attr__( 'Example: Our service is not available in your country.', 'botvanguard' ) . '">' . esc_textarea( $s['geo_message'] ) . '</textarea><br><span class="description">' . esc_html__( 'Shown on the Access denied page to visitors blocked by a country rule. Leave empty to show the standard text. Up to 500 characters.', 'botvanguard' ) . '</span></p></td></tr>';
 
 		echo '<tr><th><label for="sbs-ipb">' . esc_html__( 'Block addresses', 'botvanguard' ) . '</label></th><td><textarea id="sbs-ipb" name="' . esc_attr( $O ) . '[ip_block]" rows="5" cols="50" placeholder="203.0.113.7&#10;198.51.100.0/24&#10;192.0.2.10 - 192.0.2.99&#10;2001:db8::/32">' . esc_textarea( $s['ip_block'] ) . '</textarea><br><span class="description">' . esc_html__( 'One per line. IPv4 and IPv6. Single address, range with / (203.0.113.0/24), or from - to (192.0.2.10 - 192.0.2.99). Up to 2000 lines. Your “never block” list and logged-in users win over this list.', 'botvanguard' ) . '</span></td></tr>';
 
@@ -133,6 +136,7 @@ class Botvanguard_Admin {
 		}
 		echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[block_proxy_headers]" value="1" ' . checked( ! empty( $s['block_proxy_headers'] ), true, false ) . '> ' . esc_html__( 'Block visitors whose request carries proxy headers (Via, X-Forwarded-For). Only works when your site is NOT behind Cloudflare or another proxy (choose “No” above). Some company and school networks use such proxies.', 'botvanguard' ) . '</label></p>';
 		echo '<p><label>' . esc_html__( 'Live check with proxycheck.io (optional):', 'botvanguard' ) . ' <select name="' . esc_attr( $O ) . '[vpn_api]"><option value="none" ' . selected( $s['vpn_api'], 'none', false ) . '>' . esc_html__( 'off', 'botvanguard' ) . '</option><option value="proxycheck" ' . selected( $s['vpn_api'], 'proxycheck', false ) . '>' . esc_html__( 'on', 'botvanguard' ) . '</option></select></label> <input type="text" name="' . esc_attr( $O ) . '[vpn_api_key]" value="' . esc_attr( $s['vpn_api_key'] ) . '" placeholder="' . esc_attr__( 'your API key', 'botvanguard' ) . '" autocomplete="off"><br><span class="description">' . esc_html__( 'Catches VPNs and proxies that are not on the lists. When on, the visitor’s IP address is sent to proxycheck.io (once a week per address). Needs your own key from proxycheck.io.', 'botvanguard' ) . '</span></p>';
+		echo '<p><label for="sbs-vpnmsg"><strong>' . esc_html__( 'Message to blocked visitors', 'botvanguard' ) . '</strong></label><br><textarea id="sbs-vpnmsg" name="' . esc_attr( $O ) . '[vpn_message]" rows="3" cols="60" maxlength="500" placeholder="' . esc_attr__( 'Example: Please turn off your VPN or proxy and try again.', 'botvanguard' ) . '">' . esc_textarea( $s['vpn_message'] ) . '</textarea><br><span class="description">' . esc_html__( 'Shown on the Access denied page to visitors blocked by a VPN, proxy, Tor or data-centre rule. Leave empty to show the standard text. Up to 500 characters.', 'botvanguard' ) . '</span></p>';
 		if ( ! empty( $ls['error'] ) ) { echo '<p class="description" style="color:#b32d2e">' . esc_html( $ls['error'] ) . '</p>'; }
 		echo '<p class="description">' . esc_html__( 'The lists are downloaded once a day from the Tor Project and from the open X4BNet VPN list on GitHub, and kept on your server. Nothing about your visitors is sent for the lists.', 'botvanguard' ) . '</p></td></tr>';
 

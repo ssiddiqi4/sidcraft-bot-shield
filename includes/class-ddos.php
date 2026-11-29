@@ -128,7 +128,7 @@ class Botvanguard_Ddos {
 	private static function count_ip( $ip ) {
 		$k = 'bvg_dr_' . md5( $ip );
 		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) { wp_cache_add( $k, 0, 'botvanguard', 60 ); $n = wp_cache_incr( $k, 1, 'botvanguard' ); return false === $n ? 1 : (int) $n; }
-		$n = (int) get_transient( $k ) + 1; set_transient( $k, $n, MINUTE_IN_SECONDS ); return $n;
+		return Botvanguard_Counter::hit( $k, MINUTE_IN_SECONDS );
 	}
 
 	private static function stop_request( $code, $text, $extra = array() ) {

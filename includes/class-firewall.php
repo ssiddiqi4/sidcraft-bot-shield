@@ -74,18 +74,21 @@ class Botvanguard_Firewall {
 		$files = array();
 		foreach ( $_FILES as $f ) { if ( is_array( $f ) && isset( $f['name'] ) && ! is_array( $f['name'] ) ) { $files[ (string) $f['name'] ] = (string) ( $f['tmp_name'] ?? '' ); } }
 		$cookies = $_COOKIE; foreach ( array_keys( $cookies ) as $k ) { if ( 0 === strpos( (string) $k, 'wordpress_' ) || 0 === strpos( (string) $k, 'wp-settings' ) ) { unset( $cookies[ $k ] ); } }
-		$req = array( 'path' => $path, 'get' => wp_unslash( $_GET ), 'post' => wp_unslash( $_POST ), 'cookies' => wp_unslash( $cookies ), 'files' => $files,
+		$req = array( 'path' => $path, 'get' => wp_unslash( $_GET ), 'post' => wp_unslash( $_POST ), 'json' => Botvanguard_Waf::body(), 'cookies' => wp_unslash( $cookies ), 'files' => $files,
 			'headers' => array( 'user-agent' => $ua, 'referer' => isset( $_SERVER['HTTP_REFERER'] ) ? wp_unslash( $_SERVER['HTTP_REFERER'] ) : '', 'x-forwarded-for' => isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) : '' ) );
-		$hit = Botvanguard_Waf::inspect( $req, array( 'disabled' => $s['waf_disabled'], 'allow' => preg_split( '/\R/', (string) $s['waf_allow'], -1, PREG_SPLIT_NO_EMPTY ) ) );
+		$editor = $logged && current_user_can( 'edit_posts' ) && ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || isset( $_GET['rest_route'] ) || 0 === strpos( $path, '/wp-json/' ) );
+		$hit = Botvanguard_Waf::inspect( $req, array( 'disabled' => $s['waf_disabled'], 'allow' => preg_split( '/\R/', (string) $s['waf_allow'], -1, PREG_SPLIT_NO_EMPTY ), 'editor' => $editor, 'admin_fields' => Botvanguard_Waf::admin_fields() ) );
 		if ( ! $hit ) { return; }
 		if ( $admin ) { // Administrators are never blocked; in learning mode their requests teach the firewall what is normal.
 			if ( 'learning' === $mode ) { self::learn( $path, $hit ); }
 			return;
 		}
+		$critical = 'learning' === $mode && Botvanguard_Hardening::get( 'learn_critical' ) && in_array( $hit['rule'], Botvanguard_Waf::critical_rules(), true );
+		if ( $critical ) { $mode = 'enabled'; }
 		Botvanguard_Log::add( 'enabled' === $mode ? 'block' : 'monitor', 'waf_' . $hit['rule'], $ip, $ua, $path . ( '' !== $hit['param'] ? '  [' . substr( $hit['param'], 0, 40 ) . ']' : '' ) );
 		if ( 'enabled' !== $mode ) { return; }
 		if ( $s['waf_ban'] && '' !== $ip ) {
-			$k = 'sbs_wafn_' . md5( $ip ); $n = (int) get_transient( $k ) + 1; set_transient( $k, $n, 10 * MINUTE_IN_SECONDS );
+			$n = Botvanguard_Counter::hit( 'wafn|' . $ip, 10 * MINUTE_IN_SECONDS );
 			if ( $n >= 5 ) { Botvanguard_Bans::add( $ip, (int) Botvanguard_Settings::get( 'ban_hours' ) * HOUR_IN_SECONDS, 'Repeated firewall blocks' ); }
 		}
 		self::deny( 'waf' );
@@ -108,10 +111,7 @@ class Botvanguard_Firewall {
 
 	// ---- Login protection ----
 	private static function count_fail( $prefix, $ip, $window_min ) {
-		$k = $prefix . md5( $ip ); $d = get_transient( $k );
-		if ( ! is_array( $d ) ) { $d = array( 'n' => 0, 'until' => time() + $window_min * MINUTE_IN_SECONDS ); }
-		$d['n']++; set_transient( $k, $d, max( 60, $d['until'] - time() ) );
-		return $d['n'];
+		return Botvanguard_Counter::hit( $prefix . $ip, max( 60, $window_min * MINUTE_IN_SECONDS ) );
 	}
 
 	public static function login_failed( $username ) {
@@ -132,11 +132,9 @@ class Botvanguard_Firewall {
 
 	/** Record one event for this address and say whether it has now happened $attempts times within $minutes. */
 	private static function window_hit( $prefix, $ip, $attempts, $minutes ) {
-		$k = $prefix . md5( $ip ); $now = time(); $win = $minutes * MINUTE_IN_SECONDS;
-		$hits = get_transient( $k ); $hits = is_array( $hits ) ? array_values( array_filter( $hits, function ( $t ) use ( $now, $win ) { return $t > $now - $win; } ) ) : array();
-		$hits[] = $now; $hits = array_slice( $hits, -$attempts ); set_transient( $k, $hits, $win );
-		if ( count( $hits ) < $attempts ) { return false; }
-		delete_transient( $k );
+		$k = $prefix . $ip;
+		if ( Botvanguard_Counter::hit( $k, $minutes * MINUTE_IN_SECONDS ) < $attempts ) { return false; }
+		Botvanguard_Counter::reset( $k );
 		return true;
 	}
 
@@ -279,7 +277,7 @@ class Botvanguard_Firewall {
 	private static function crawler_rate( $s, $ip, $ua, $path ) {
 		if ( ! $s['crawler_per_min'] || '' === $ip || is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return; }
 		if ( ! self::is_crawler( $ua ) || self::is_search_engine( $ua ) ) { return; }
-		$k = 'sbs_rc_' . md5( $ip ); $n = (int) get_transient( $k ) + 1; set_transient( $k, $n, MINUTE_IN_SECONDS );
+		$n = Botvanguard_Counter::hit( 'rc|' . $ip, MINUTE_IN_SECONDS );
 		if ( $n > (int) $s['crawler_per_min'] ) { self::limit_hit( 'rate_crawler', $ip, $ua, $path, $s ); }
 	}
 
@@ -358,12 +356,9 @@ class Botvanguard_Firewall {
 		if ( ! $s['nf_on'] || '' === $ip || self::trusted( $ip ) || is_user_logged_in() || self::is_search_engine( $ua ) || Botvanguard_Bans::is_banned( $ip ) ) { return; }
 		$path = self::path();
 		foreach ( preg_split( '/\R/', (string) $s['nf_exempt'], -1, PREG_SPLIT_NO_EMPTY ) as $x ) { if ( false !== stripos( $path, $x ) ) { return; } }
-		$k = 'sbs_nf_' . md5( $ip ); $now = time(); $win = (int) $s['nf_minutes'] * MINUTE_IN_SECONDS;
-		$hits = get_transient( $k ); $hits = is_array( $hits ) ? array_values( array_filter( $hits, function ( $t ) use ( $now, $win ) { return $t > $now - $win; } ) ) : array();
-		$hits[] = $now; $hits = array_slice( $hits, -( (int) $s['nf_count'] ) );
-		set_transient( $k, $hits, $win );
-		if ( count( $hits ) >= (int) $s['nf_count'] ) {
-			delete_transient( $k );
+		$k = 'nf|' . $ip;
+		if ( Botvanguard_Counter::hit( $k, (int) $s['nf_minutes'] * MINUTE_IN_SECONDS ) >= (int) $s['nf_count'] ) {
+			Botvanguard_Counter::reset( $k );
 			Botvanguard_Log::add( 'block', 'rate_404', $ip, $ua, $path );
 			Botvanguard_Bans::add( $ip, (int) $s['nf_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d missing pages in %2$d minutes', 'botvanguard' ), (int) $s['nf_count'], (int) $s['nf_minutes'] ), 'nf' );
 			self::deny( 'rate' );
@@ -387,7 +382,7 @@ class Botvanguard_Firewall {
 	public static function config_array() {
 		$s = Botvanguard_FwSettings::all(); $g = Botvanguard_Settings::all();
 		$trusted = Botvanguard_Settings::lines( 'ip_allow' ); $trusted[] = '127.0.0.1'; $trusted[] = '::1';
-		return array( 'mode' => Botvanguard_FwSettings::effective_mode(), 'disabled' => $s['waf_disabled'], 'allow' => preg_split( '/\R/', (string) $s['waf_allow'], -1, PREG_SPLIT_NO_EMPTY ), 'trusted' => $trusted, 'proxy_header' => 'cloudflare' === $g['proxy'] ? 'HTTP_CF_CONNECTING_IP' : ( 'xff' === $g['proxy'] ? 'HTTP_X_FORWARDED_FOR' : '' ) );
+		return array( 'mode' => Botvanguard_FwSettings::effective_mode(), 'disabled' => $s['waf_disabled'], 'allow' => preg_split( '/\R/', (string) $s['waf_allow'], -1, PREG_SPLIT_NO_EMPTY ), 'trusted' => $trusted, 'proxy' => $g['proxy'], 'proxy_trusted' => Botvanguard_Guard::trusted_proxies(), 'critical' => ( Botvanguard_Hardening::get( 'learn_critical' ) ? Botvanguard_Waf::critical_rules() : array() ), 'learn_days' => (int) Botvanguard_Hardening::get( 'learn_days' ) );
 	}
 
 	public static function ext_sync() {

@@ -22,15 +22,18 @@ class Botvanguard_Guard {
 
 	/** The visitor's IP address. Proxy headers are only trusted when the owner chose so. */
 	public static function client_ip() {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$mode = Botvanguard_Settings::get( 'proxy' );
-		$h = array( 'cloudflare' => 'HTTP_CF_CONNECTING_IP', 'xff' => 'HTTP_X_FORWARDED_FOR' );
-		if ( isset( $h[ $mode ] ) && ! empty( $_SERVER[ $h[ $mode ] ] ) ) {
-			$v = explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $h[ $mode ] ] ) ) );
-			$v = trim( $v[0] );
-			if ( filter_var( $v, FILTER_VALIDATE_IP ) ) { $ip = $v; }
-		}
-		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+		static $cache = null; if ( null !== $cache ) { return $cache; }
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$mode   = Botvanguard_Settings::get( 'proxy' );
+		$h      = array( 'cf' => isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) : '', 'xff' => isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '' );
+		$cache  = Botvanguard_Ranges::resolve_ip( $remote, (string) $mode, $h, self::trusted_proxies() );
+		return $cache;
+	}
+
+	/** Proxy addresses the owner trusts to tell the truth about the visitor (Hardening tab). Empty = Cloudflare ranges and private addresses. */
+	public static function trusted_proxies() {
+		$l = preg_split( '/\R/', (string) Botvanguard_Hardening::get( 'proxy_trusted' ), -1, PREG_SPLIT_NO_EMPTY );
+		return array_values( array_filter( array_map( 'trim', (array) apply_filters( 'sidcraft_botshield_trusted_proxies', $l ) ) ) );
 	}
 
 	public static function ip_in_list( $ip, $list ) { return Botvanguard_Ranges::in_list( $ip, (array) $list ); }
@@ -124,7 +127,7 @@ class Botvanguard_Guard {
 		}
 		// 7. Optional speed limit for everyone else.
 		if ( ! empty( $s['rate_limit'] ) && '' !== $ip && empty( $r['special'] ) ) {
-			$k = 'sbs_rate_' . md5( $ip ); $n = (int) get_transient( $k ) + 1; set_transient( $k, $n, MINUTE_IN_SECONDS );
+			$n = Botvanguard_Counter::hit( 'rate|' . $ip, MINUTE_IN_SECONDS );
 			if ( $n > (int) $s['rate_per_min'] ) { return $deny( 'rate_limit' ); }
 		}
 		return $ok;
@@ -141,7 +144,7 @@ class Botvanguard_Guard {
 		if ( 'block' !== $d['action'] ) { return; }
 		$enforce = 'block' === Botvanguard_Settings::get( 'mode' );
 		$skip_log = false;
-		if ( 'banned' === $d['reason'] && '' !== $ip ) { $lk = 'sbs_blogged_' . md5( $ip ); $skip_log = (bool) get_transient( $lk ); if ( ! $skip_log ) { set_transient( $lk, 1, MINUTE_IN_SECONDS ); } }
+		if ( 'banned' === $d['reason'] && '' !== $ip ) { $skip_log = Botvanguard_Counter::hit( 'blogged|' . $ip, MINUTE_IN_SECONDS ) > 1; }
 		if ( ! $skip_log ) {
 			Botvanguard_Log::add( $enforce ? 'block' : 'monitor', $d['reason'], $ip, $ua, (string) $uri, 'off' !== Botvanguard_Settings::get( 'geo_mode' ) ? Botvanguard_Geo::country( $ip ) : '' );
 		}
@@ -159,7 +162,7 @@ class Botvanguard_Guard {
 		if ( isset( $_GET['sbs_unlock'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the signed link is the proof.
 			$ip = Botvanguard_Notify::check_unlock( sanitize_text_field( wp_unslash( $_GET['sbs_unlock'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			self::send_headers( $ip ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );
-			if ( $ip ) { Botvanguard_Bans::remove( $ip ); set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); foreach ( array( 'sbs_nf_', 'sbs_lf_', 'sbs_fp_', 'sbs_wafn_', 'sbs_rate_' ) as $p ) { delete_transient( $p . md5( $ip ) ); } }
+			if ( $ip ) { Botvanguard_Bans::remove( $ip ); set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); foreach ( array( 'nf|', 'sbs_lf_', 'sbs_fp_', 'wafn|', 'rate|', 'rc|', 'sbs_uu_', 'sbs_wu_', 'sbs_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); } }
 			echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ip ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked.', 'botvanguard' ), $ip ) : __( 'This unlock link is not valid any more.', 'botvanguard' ) ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Go to the site', 'botvanguard' ) . '</a></p></body></html>';
 			exit;
 		}
@@ -181,12 +184,20 @@ class Botvanguard_Guard {
 	/** What a blocked address sees: a short message and a button that emails the site owner an unlock link. */
 	public static function banned_page( $ip, $reason = 'banned' ) {
 		self::send_headers( 403, array( 'X-Robots-Tag: noindex, nofollow', 'Content-Type: text/html; charset=UTF-8' ) );
+		$custom = self::custom_message( $reason );
 		$sent = isset( $_POST['sbs_unlock_request'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display only.
-		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Access denied', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;max-width:520px;margin:12vh auto;padding:0 16px;color:#1d2327"><h1 style="font-size:22px">' . esc_html__( 'Access denied', 'botvanguard' ) . '</h1><p>' . esc_html( 'banned' === $reason ? __( 'Your address has been blocked because it sent too many suspicious requests.', 'botvanguard' ) : __( 'Your request was stopped by the security rules of this site.', 'botvanguard' ) ) . '</p>';
+		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Access denied', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;max-width:520px;margin:12vh auto;padding:0 16px;color:#1d2327"><h1 style="font-size:22px">' . esc_html__( 'Access denied', 'botvanguard' ) . '</h1><p>' . ( '' !== $custom ? nl2br( esc_html( $custom ) ) : esc_html( 'banned' === $reason ? __( 'Your address has been blocked because it sent too many suspicious requests.', 'botvanguard' ) : __( 'Your request was stopped by the security rules of this site.', 'botvanguard' ) ) ) . '</p>';
 		if ( $sent ) { echo '<p style="background:#edfaef;border-left:4px solid #00a32a;padding:8px 12px">' . esc_html__( 'If you are the owner of this site, an unlock link was emailed to the site administrator.', 'botvanguard' ) . '</p>'; }
 		else { echo '<p>' . esc_html__( 'If you are the owner of this site and blocked yourself, you can ask for an unlock link by email.', 'botvanguard' ) . '</p><form method="post"><input type="hidden" name="sbs_unlock_request" value="1"><button style="font:inherit;padding:8px 14px;cursor:pointer">' . esc_html__( 'Email me an unlock link', 'botvanguard' ) . '</button></form>'; }
 		echo '<p style="color:#646970;font-size:13px">' . esc_html( $ip ) . ( defined( 'SIDCRAFT_BOTSHIELD_DEBUG' ) && SIDCRAFT_BOTSHIELD_DEBUG ? ' &middot; ' . esc_html( $reason ) : '' ) . '</p></body></html>';
 		exit;
+	}
+
+	/** The owner's message for a block reason: country rules and VPN / proxy / Tor rules each have their own. */
+	private static function custom_message( $reason ) {
+		if ( in_array( $reason, array( 'geo_unknown', 'geo_blocked', 'geo_not_allowed' ), true ) ) { return (string) Botvanguard_Settings::get( 'geo_message' ); }
+		if ( in_array( $reason, array( 'tor', 'vpn', 'datacenter', 'proxy_header', 'vpn_api' ), true ) ) { return (string) Botvanguard_Settings::get( 'vpn_message' ); }
+		return '';
 	}
 
 	public static function robots( $out ) {

@@ -43,6 +43,11 @@ class Botvanguard_Waf {
 		);
 	}
 
+	/** Rules specific enough to block even while the firewall is still learning (almost no chance of hitting a normal request). */
+	public static function critical_rules() {
+		return array( 'sqli_union', 'sqli_time', 'sqli_file', 'sqli_stack', 'rce_log4j', 'rce_shellshock', 'php_object', 'lfi_wrapper', 'lfi_system', 'lfi_config', 'upload_php' );
+	}
+
 	public static function categories() {
 		return array( 'sqli' => 'SQL injection', 'xss' => 'Cross-site scripting', 'lfi' => 'File inclusion and traversal', 'rce' => 'Code execution', 'upload' => 'Malicious file uploads' );
 	}
@@ -57,6 +62,26 @@ class Botvanguard_Waf {
 			if ( count( $out ) > 400 ) { break; }
 		}
 		return $out;
+	}
+
+	/**
+	 * The request body when PHP did not already put it in $_POST: JSON (REST API, block editor, WooCommerce, most plugins),
+	 * XML or plain text, and form data sent with PUT / PATCH / DELETE. Returns name => value (nested for JSON).
+	 */
+	public static function body( $method = '', $content_type = '', $max = 1048576 ) {
+		$method = strtoupper( (string) ( '' !== $method ? $method : ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
+		$ct     = strtolower( (string) ( '' !== $content_type ? $content_type : ( $_SERVER['CONTENT_TYPE'] ?? '' ) ) );
+		if ( ! in_array( $method, array( 'POST', 'PUT', 'PATCH', 'DELETE' ), true ) || false !== strpos( $ct, 'multipart/form-data' ) ) { return array(); }
+		if ( 'POST' === $method && false !== strpos( $ct, 'application/x-www-form-urlencoded' ) ) { return array(); } // already in $_POST.
+		$raw = @file_get_contents( 'php://input', false, null, 0, $max + 1 );
+		if ( ! is_string( $raw ) || '' === $raw ) { return array(); }
+		$cut = strlen( $raw ) > $max; if ( $cut ) { $raw = substr( $raw, 0, $max ); }
+		if ( false !== strpos( $ct, 'application/x-www-form-urlencoded' ) ) { parse_str( $raw, $form ); return is_array( $form ) ? $form : array(); }
+		if ( ! $cut && false !== strpos( $ct, 'json' ) ) {
+			$d = json_decode( $raw, true );
+			if ( is_array( $d ) ) { return $d; }
+		}
+		return array( '(body)' => $raw ); // not valid JSON, XML, text, or too long to decode: look at the text itself.
 	}
 
 	/** Decode a value the way an attacker may have encoded it. Returns the raw and decoded forms. */
@@ -82,14 +107,14 @@ class Botvanguard_Waf {
 		$rules = self::rules(); $disabled = array_flip( (array) ( $opt['disabled'] ?? array() ) );
 		$path  = (string) ( $req['path'] ?? '' );
 		$allow = self::parse_allow( (array) ( $opt['allow'] ?? array() ) );
-		$sets  = array( 'g' => self::flatten( $req['get'] ?? array() ), 'p' => self::flatten( $req['post'] ?? array() ), 'c' => self::flatten( $req['cookies'] ?? array() ), 'h' => array() );
+		$sets  = array( 'g' => self::flatten( $req['get'] ?? array() ), 'p' => self::flatten( $req['post'] ?? array() ), 'j' => self::flatten( $req['json'] ?? array() ), 'c' => self::flatten( $req['cookies'] ?? array() ), 'h' => array() );
 		foreach ( (array) ( $req['headers'] ?? array() ) as $hn => $hv ) { $sets['h'][] = array( (string) $hn, (string) $hv, (string) $hn ); }
 		foreach ( $sets as $src => $items ) {
 			foreach ( $items as $it ) {
 				list( $name, $val, $leaf ) = $it;
 				if ( '' === $val && 'g' !== $src ) { continue; }
 				$base = preg_replace( '/\[.*$/', '', $name );
-				if ( ! empty( $opt['editor'] ) && 'p' === $src && in_array( strtolower( $base ), (array) ( $opt['admin_fields'] ?? array() ), true ) ) { continue; }
+				if ( ! empty( $opt['editor'] ) && ( 'p' === $src || 'j' === $src ) && in_array( strtolower( $base ), (array) ( $opt['admin_fields'] ?? array() ), true ) ) { continue; }
 				$vs = self::variants( $val );
 				foreach ( $rules as $id => $r ) {
 					if ( isset( $disabled[ $id ] ) || '' === $r[2] ) { continue; }
@@ -144,17 +169,17 @@ class Botvanguard_Waf {
 			if ( ! is_array( $c ) || empty( $c['mode'] ) || 'disabled' === $c['mode'] ) { return; }
 			define( 'SIDCRAFT_BOTSHIELD_WAF_DONE', 1 );
 			$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
-			if ( ! empty( $c['proxy_header'] ) && ! empty( $_SERVER[ $c['proxy_header'] ] ) ) { $x = trim( explode( ',', (string) $_SERVER[ $c['proxy_header'] ] )[0] ); if ( filter_var( $x, FILTER_VALIDATE_IP ) ) { $ip = $x; } }
+			if ( ! empty( $c['proxy'] ) ) { $ip = Botvanguard_Ranges::resolve_ip( $ip, (string) $c['proxy'], array( 'cf' => (string) ( $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '' ), 'xff' => (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ) ), (array) ( $c['proxy_trusted'] ?? array() ) ); }
 			if ( '' !== $ip && ! empty( $c['trusted'] ) && class_exists( 'Botvanguard_Ranges' ) && Botvanguard_Ranges::in_list( $ip, (array) $c['trusted'] ) ) { return; }
 			$path = (string) parse_url( isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH );
 			if ( false !== strpos( $path, 'wp-cron.php' ) ) { return; }
 			$files = array(); foreach ( $_FILES as $f ) { if ( ! is_array( $f ) || ! isset( $f['name'] ) ) { continue; } foreach ( (array) $f['name'] as $i => $n ) { $t = is_array( $f['tmp_name'] ) ? ( $f['tmp_name'][ $i ] ?? '' ) : ( $f['tmp_name'] ?? '' ); $files[ is_array( $n ) ? 'x' : (string) $n ] = is_string( $t ) ? $t : ''; } if ( ! is_array( $f['name'] ) ) { $files[ (string) $f['name'] ] = (string) ( $f['tmp_name'] ?? '' ); } }
 			$cookies = $_COOKIE; $has_login_cookie = false;
 			foreach ( array_keys( $cookies ) as $k ) { if ( 0 === strpos( (string) $k, 'wordpress_logged_in_' ) ) { $has_login_cookie = true; } }
-			$editor = $has_login_cookie && 0 === strpos( $path, '/wp-admin/' ) && ! preg_match( '#/admin-(?:ajax|post)\.php$#', $path ) && 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' );
+			$editor = $has_login_cookie && 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) && ( ( 0 === strpos( $path, '/wp-admin/' ) && ! preg_match( '#/admin-(?:ajax|post)\.php$#', $path ) ) || 0 === strpos( $path, '/wp-json/' ) || isset( $_GET['rest_route'] ) );
 			foreach ( $cookies as $k => $v ) { if ( 0 === strpos( (string) $k, 'wordpress_' ) || 0 === strpos( (string) $k, 'wp-settings' ) ) { unset( $cookies[ $k ] ); } }
 			$req = array(
-				'path' => $path, 'get' => $_GET, 'post' => $_POST, 'cookies' => $cookies, 'files' => $files,
+				'path' => $path, 'get' => $_GET, 'post' => $_POST, 'json' => self::body(), 'cookies' => $cookies, 'files' => $files,
 				'headers' => array( 'user-agent' => (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 'referer' => (string) ( $_SERVER['HTTP_REFERER'] ?? '' ), 'x-forwarded-for' => (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ), 'accept' => (string) ( $_SERVER['HTTP_ACCEPT'] ?? '' ) ),
 			);
 			$hit = self::inspect( $req, array( 'disabled' => $c['disabled'] ?? array(), 'allow' => $c['allow'] ?? array(), 'editor' => $editor, 'admin_fields' => self::admin_fields() ) );
@@ -162,7 +187,7 @@ class Botvanguard_Waf {
 			$line = botvanguard_json( array( 't' => time(), 'ip' => $ip, 'rule' => $hit['rule'], 'param' => substr( $hit['param'], 0, 80 ), 'p' => substr( $path, 0, 120 ), 'ua' => substr( (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'm' => 'learning' === $c['mode'] ? 'monitor' : 'block' ) );
 			$log = $dir . '/waf-log.jsonl';
 			if ( ! is_file( $log ) || filesize( $log ) < 262144 ) { @file_put_contents( $log, $line . "\n", FILE_APPEND | LOCK_EX ); }
-			if ( 'learning' === $c['mode'] ) { return; }
+			if ( 'learning' === $c['mode'] && ! in_array( $hit['rule'], (array) ( $c['critical'] ?? array() ), true ) ) { return; }
 			if ( ! headers_sent() ) { header( 'HTTP/1.1 403 Forbidden' ); header( 'Content-Type: text/plain; charset=UTF-8' ); header( 'X-Robots-Tag: noindex' ); }
 			echo 'Blocked by the Sidcraft BotVanguard firewall.';
 			exit;
@@ -171,7 +196,7 @@ class Botvanguard_Waf {
 
 	/** Form fields in the WordPress admin that legitimately carry HTML, scripts or code. */
 	public static function admin_fields() {
-		return array( 'content', 'post_content', 'excerpt', 'post_excerpt', 'comment_content', 'newcontent', 'description', 'html', 'text', 'value', 'post_title', 'data', 'customized', 'wp_customize', 'meta', 'metakeyselect', 'metavalue', 'tax_input', 'option_page', 'widget-text', 'widget-custom_html', 'sidebars', 'sidebar', 'page_options', 'code', 'css', 'custom_css' );
+		return array( 'title', 'blocks', 'template', 'styles', 'settings', 'instance', 'attributes', 'raw', 'rendered', 'content', 'post_content', 'excerpt', 'post_excerpt', 'comment_content', 'newcontent', 'description', 'html', 'text', 'value', 'post_title', 'data', 'customized', 'wp_customize', 'meta', 'metakeyselect', 'metavalue', 'tax_input', 'option_page', 'widget-text', 'widget-custom_html', 'sidebars', 'sidebar', 'page_options', 'code', 'css', 'custom_css' );
 	}
 }
 

@@ -3,7 +3,7 @@
  * Plugin Name:       Sidcraft BotVanguard
  * Plugin URI:        https://github.com/ssiddiqi4/sidcraft-bot-shield
  * Description:       Lets search engines and AI assistants (Google, Bing, Apple, ChatGPT, Claude, Perplexity, Copilot and more) in, and blocks scrapers, scripts, scanners and fake bots. Also blocks countries, IP ranges, VPNs and Tor, with a web application firewall, two-factor login, a custom login address and a malware scanner.
- * Version:           1.11.4
+ * Version:           1.12.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Suhaib Siddiqi
@@ -36,7 +36,7 @@ if ( botvanguard_old_plugins() ) {
 	return;
 }
 
-define( 'BOTVANGUARD_VERSION', '1.11.4' );
+define( 'BOTVANGUARD_VERSION', '1.12.0' );
 define( 'BOTVANGUARD_FILE', __FILE__ );
 define( 'BOTVANGUARD_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -65,21 +65,38 @@ require_once __DIR__ . '/includes/class-scanner.php';
 require_once __DIR__ . '/includes/class-mailer.php';
 require_once __DIR__ . '/includes/class-twofa.php';
 require_once __DIR__ . '/includes/class-loginurl.php';
+require_once __DIR__ . '/includes/class-db.php';
+require_once __DIR__ . '/includes/class-crypt.php';
+require_once __DIR__ . '/includes/class-hardening.php';
+require_once __DIR__ . '/includes/class-activity.php';
+require_once __DIR__ . '/includes/class-integrity.php';
+require_once __DIR__ . '/includes/class-vuln.php';
+require_once __DIR__ . '/includes/class-captcha.php';
+require_once __DIR__ . '/includes/class-pklogin.php';
+
+Botvanguard_Db::init(); // own tables for counters, the blocked log, bans and the activity log (created and filled from the old options on first run).
 
 // Emergency switch: add define( 'SIDCRAFT_BOTSHIELD_OFF', true ); to wp-config.php to stop all blocking if you are locked out.
 if ( ! ( defined( 'SIDCRAFT_BOTSHIELD_OFF' ) && SIDCRAFT_BOTSHIELD_OFF ) ) {
 	Botvanguard_Guard::init();
 	Botvanguard_Firewall::init();
 	Botvanguard_Ddos::init();
+	Botvanguard_Hardening::init();
+	Botvanguard_Captcha::init();
+	Botvanguard_PkLogin::init();
 }
 Botvanguard_Scanner::init();
+Botvanguard_Activity::init();
+Botvanguard_Integrity::init();
+Botvanguard_Vuln::init();
+add_action( 'admin_init', function () { if ( ! get_option( 'botvanguard_totp_enc' ) ) { Botvanguard_Crypt::migrate_totp(); update_option( 'botvanguard_totp_enc', 1, true ); } } ); // authenticator-app keys of older versions were stored as plain text.
 Botvanguard_Mailer::init();
 Botvanguard_TwoFa::init();
 if ( ! ( defined( 'SIDCRAFT_BOTSHIELD_OFF' ) && SIDCRAFT_BOTSHIELD_OFF ) ) { Botvanguard_LoginUrl::init(); }
 add_action( 'admin_init', array( 'Botvanguard_Firewall', 'ext_refresh' ) );
 add_action( Botvanguard_Lists::CRON, array( 'Botvanguard_Lists', 'update' ) );
 add_action( 'init', array( 'Botvanguard_Lists', 'schedule' ) );
-register_deactivation_hook( __FILE__, function () { wp_clear_scheduled_hook( Botvanguard_Lists::CRON ); Botvanguard_Firewall::ext_disable( true ); Botvanguard_Firewall::core_remove(); } );
+register_deactivation_hook( __FILE__, function () { wp_clear_scheduled_hook( Botvanguard_Lists::CRON ); foreach ( array( 'botvanguard_db_prune', 'botvanguard_integrity', 'botvanguard_vuln' ) as $h ) { wp_clear_scheduled_hook( $h ); } Botvanguard_Firewall::ext_disable( true ); Botvanguard_Firewall::core_remove(); } );
 register_activation_hook( __FILE__, function () { if ( Botvanguard_Firewall::ext_on() ) { Botvanguard_Firewall::ext_enable(); } if ( Botvanguard_Firewall::core_files() ) { Botvanguard_Firewall::core_sync(); } } );
 if ( is_admin() ) {
 	require_once __DIR__ . '/includes/class-secure-admin.php';
@@ -87,4 +104,6 @@ if ( is_admin() ) {
 	require_once __DIR__ . '/includes/class-admin.php';
 	Botvanguard_Config::init();
 	Botvanguard_Admin::init();
+	require_once __DIR__ . '/includes/class-hardadmin.php';
+	Botvanguard_HardAdmin::init();
 }

@@ -46,6 +46,46 @@ class Botvanguard_Ranges {
 		return '' === $a ? null : array( $a, $a );
 	}
 
+	/** Cloudflare's published proxy ranges (cloudflare.com/ips). A request that did not come from one of these did not pass through Cloudflare. */
+	public static function cloudflare() {
+		return array( '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+			'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32' );
+	}
+
+	/** Private and loopback addresses: a proxy running on the same server or network. */
+	public static function private_ranges() {
+		return array( '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10' );
+	}
+
+	/**
+	 * The visitor's address. A proxy header is only believed when the connection itself comes from a proxy we trust, so a visitor
+	 * who reaches the server directly cannot pick their own address by sending the header.
+	 *
+	 * @param string $remote  REMOTE_ADDR.
+	 * @param string $mode    none | cloudflare | xff.
+	 * @param array  $headers cf (CF-Connecting-IP) and xff (X-Forwarded-For) values.
+	 * @param array  $trusted Proxy addresses or ranges the owner trusts (one per entry). Empty: private addresses and, for Cloudflare, Cloudflare's ranges.
+	 */
+	public static function resolve_ip( $remote, $mode, array $headers, array $trusted = array() ) {
+		$remote = trim( (string) $remote );
+		$remote = filter_var( $remote, FILTER_VALIDATE_IP ) ? $remote : '';
+		if ( '' === $remote || ! in_array( $mode, array( 'cloudflare', 'xff' ), true ) ) { return $remote; }
+		$cf     = self::cloudflare();
+		$trust  = $trusted ? $trusted : array_merge( 'cloudflare' === $mode ? $cf : array(), self::private_ranges() );
+		if ( ! self::in_list( $remote, $trust ) && ! ( 'cloudflare' === $mode && self::in_list( $remote, $cf ) ) ) { return $remote; } // not from a proxy we trust: the headers are the visitor's own words.
+		$valid = function ( $v ) { $v = trim( (string) $v ); return filter_var( $v, FILTER_VALIDATE_IP ) ? $v : ''; };
+		if ( 'cloudflare' === $mode ) { $ip = $valid( $headers['cf'] ?? '' ); if ( '' !== $ip ) { return $ip; } }
+		// X-Forwarded-For lists the client first and every proxy after it, and a client can write anything into its own part.
+		// Walk it from the right (the proxy nearest to us) and stop at the first address that is not one of our proxies.
+		$all  = array_merge( $trust, 'cloudflare' === $mode || $trusted ? $cf : array() );
+		$hops = array_reverse( array_map( 'trim', explode( ',', (string) ( $headers['xff'] ?? '' ) ) ) );
+		foreach ( $hops as $h ) {
+			$h = $valid( $h ); if ( '' === $h ) { continue; }
+			if ( ! self::in_list( $h, $all ) ) { return $h; }
+		}
+		return $remote;
+	}
+
 	/** Is $ip inside any entry of a list of text lines? */
 	public static function in_list( $ip, array $lines ) {
 		$a = self::pack( $ip );

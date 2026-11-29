@@ -1,44 +1,42 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-/** Address bans. Temporary bans live in a transient; permanent ones in a small autoloaded option. The registry is the list shown to the admin. */
+/** Address bans, kept in their own indexed table (one row per address). until = 0 means blocked for good. */
 class Botvanguard_Bans {
-	const OPTION = 'sidcraft_botshield_bans';
-	const PERM   = 'sidcraft_botshield_perm';
+	private static $seen = array();
 
 	/** Ban an address. $seconds of 0 means permanently. $kind 'nf' marks the missing-pages rule. */
 	public static function add( $ip, $seconds, $reason, $kind = 'auto' ) {
 		if ( '' === $ip ) { return; }
-		$seconds = (int) $seconds; $now = time();
-		$all = self::registry();
-		$all[ $ip ] = array( 'until' => $seconds > 0 ? $now + $seconds : 0, 'reason' => (string) $reason, 'since' => $now, 'host' => $all[ $ip ]['host'] ?? '' );
-		if ( count( $all ) > 400 ) { uasort( $all, function ( $a, $b ) { return $b['since'] <=> $a['since']; } ); $all = array_slice( $all, 0, 400, true ); }
-		update_option( self::OPTION, $all, false );
-		if ( $seconds > 0 ) { set_transient( 'sbs_ban_' . md5( $ip ), 1, max( 60, $seconds ) ); }
-		else { $p = self::perm(); $p[ $ip ] = 1; update_option( self::PERM, $p, true ); }
+		global $wpdb; $seconds = (int) $seconds; $now = time();
+		$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (ip, until, reason, since, host) VALUES (%s, %d, %s, %d, %s) ON DUPLICATE KEY UPDATE until = VALUES(until), reason = VALUES(reason), since = VALUES(since)', Botvanguard_Db::t( 'bans' ), $ip, $seconds > 0 ? $now + $seconds : 0, substr( (string) $reason, 0, 255 ), $now, '' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+		unset( self::$seen[ $ip ] );
 		Botvanguard_Notify::schedule( $ip, (string) $reason, $seconds, $kind );
 	}
 
 	public static function is_banned( $ip ) {
 		if ( '' === $ip ) { return false; }
-		if ( get_transient( 'sbs_ban_' . md5( $ip ) ) ) { return true; }
-		$p = self::perm(); return isset( $p[ $ip ] );
+		if ( isset( self::$seen[ $ip ] ) ) { return self::$seen[ $ip ]; }
+		global $wpdb;
+		$u = $wpdb->get_var( $wpdb->prepare( 'SELECT until FROM %i WHERE ip = %s', Botvanguard_Db::t( 'bans' ), $ip ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, one indexed lookup.
+		self::$seen[ $ip ] = null !== $u && ( 0 === (int) $u || (int) $u > time() );
+		return self::$seen[ $ip ];
 	}
 
 	public static function remove( $ip ) {
-		delete_transient( 'sbs_ban_' . md5( $ip ) );
-		$p = self::perm(); if ( isset( $p[ $ip ] ) ) { unset( $p[ $ip ] ); update_option( self::PERM, $p, true ); }
-		$all = self::registry(); unset( $all[ $ip ] ); update_option( self::OPTION, $all, false );
+		global $wpdb; $wpdb->delete( Botvanguard_Db::t( 'bans' ), array( 'ip' => $ip ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		unset( self::$seen[ $ip ] );
 	}
 
-	public static function set_host( $ip, $host ) { $all = self::registry(); if ( isset( $all[ $ip ] ) ) { $all[ $ip ]['host'] = $host; update_option( self::OPTION, $all, false ); } }
+	public static function set_host( $ip, $host ) {
+		global $wpdb; $wpdb->update( Botvanguard_Db::t( 'bans' ), array( 'host' => substr( (string) $host, 0, 190 ) ), array( 'ip' => $ip ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
 
-	private static function perm() { $p = get_option( self::PERM, array() ); return is_array( $p ) ? $p : array(); }
-	private static function registry() { $o = get_option( self::OPTION, array() ); return is_array( $o ) ? $o : array(); }
-
-	/** Current bans (expired ones dropped). */
+	/** Current bans, newest first: ip => array( until, reason, since, host ). */
 	public static function all() {
-		$now = time();
-		return array_filter( self::registry(), function ( $b ) use ( $now ) { return isset( $b['until'] ) && ( 0 === (int) $b['until'] || $b['until'] > $now ); } );
+		global $wpdb; $out = array();
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE until = 0 OR until > %d ORDER BY since DESC LIMIT 1000', Botvanguard_Db::t( 'bans' ), time() ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( (array) $rows as $r ) { $out[ $r['ip'] ] = array( 'until' => (int) $r['until'], 'reason' => $r['reason'], 'since' => (int) $r['since'], 'host' => $r['host'] ); }
+		return $out;
 	}
 }

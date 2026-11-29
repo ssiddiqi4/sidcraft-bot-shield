@@ -25,6 +25,7 @@ class Botvanguard_TwoFa {
 		if ( self::switched_off() ) { add_action( 'admin_notices', array( __CLASS__, 'off_notice' ) ); return; }
 		add_action( 'wp_login', array( __CLASS__, 'intercept' ), 1, 2 );
 		add_filter( 'authenticate', array( __CLASS__, 'xmlrpc_gate' ), 100, 1 );
+		add_filter( 'send_auth_cookies', array( __CLASS__, 'cookie_gate' ), 1, 6 );
 		add_action( 'login_form_sbs2fa', array( __CLASS__, 'challenge_request' ) );
 		add_action( 'show_user_profile', array( __CLASS__, 'profile' ) );
 		add_action( 'edit_user_profile', array( __CLASS__, 'profile' ) );
@@ -32,6 +33,13 @@ class Botvanguard_TwoFa {
 		add_action( 'wp_ajax_sidcraft_botshield_pk_reg', array( __CLASS__, 'pk_register_ajax' ) );
 		add_action( 'admin_init', array( __CLASS__, 'enforce' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
+	}
+
+	/** An authenticator-app key, decrypted. Keys that older versions stored as plain text are encrypted the first time they are read. */
+	public static function totp_secret( $uid, $key = 'sbs2fa_totp' ) {
+		$v = (string) get_user_meta( $uid, $key, true ); if ( '' === $v ) { return ''; }
+		if ( ! Botvanguard_Crypt::is_encrypted( $v ) ) { $e = Botvanguard_Crypt::encrypt( $v ); if ( $e !== $v ) { update_user_meta( $uid, $key, $e ); } return $v; }
+		return Botvanguard_Crypt::decrypt( $v );
 	}
 
 	// ---------- who needs it ----------
@@ -54,17 +62,44 @@ class Botvanguard_TwoFa {
 	}
 
 	// ---------- login ----------
+	/** Used by the passkey sign-in: a passkey with user verification is already two factors, so no second step follows. */
+	public static function allow_next() { self::$done = true; }
+
+	/** Does this request run in a place where a second step cannot be shown (XML-RPC, REST, cron, command line)? */
+	private static function no_screen() {
+		return ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_cron() || 'cli' === PHP_SAPI || ( defined( 'WP_CLI' ) && WP_CLI );
+	}
+
 	/** Right after a correct password: take the login cookie back and ask for the second step. */
 	public static function intercept( $login, $user ) {
-		if ( self::$done || ! Botvanguard_LoginSettings::get( 'tfa_on' ) || ! $user instanceof WP_User ) { return; }
-		if ( ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || wp_doing_cron() || 'cli' === PHP_SAPI ) { return; }
-		$methods = self::user_methods( $user->ID );
-		if ( ! $methods ) { return; }
+		if ( self::$done || ! Botvanguard_LoginSettings::get( 'tfa_on' ) || ! $user instanceof WP_User || self::no_screen() ) { return; }
+		if ( ! self::user_methods( $user->ID ) ) { return; }
 		wp_clear_auth_cookie();
-		$token = wp_generate_password( 32, false );
+		self::challenge( $user, ! empty( $_POST['rememberme'] ) );
+	}
+
+	/**
+	 * The safety net. Whatever code signs someone in (a social-login plugin, a magic link, a checkout that creates an account...)
+	 * finally calls wp_set_auth_cookie(). If that person must use two-factor login and has not just passed the second step,
+	 * the cookie is not sent and the second step is shown instead. Renewing a session that is already valid is let through.
+	 */
+	public static function cookie_gate( $send, $expire = 0, $expiration = 0, $user_id = 0, $scheme = 'auth', $token = '' ) {
+		if ( ! $send || self::$done || ! $user_id || ! Botvanguard_LoginSettings::get( 'tfa_on' ) || self::no_screen() || self::switched_off() ) { return $send; }
+		$user = get_userdata( (int) $user_id );
+		if ( ! $user || ! self::user_methods( $user->ID ) ) { return $send; }
+		if ( (int) wp_validate_auth_cookie( '', 'logged_in' ) === (int) $user->ID ) { return $send; } // the same person already holds a valid login.
+		if ( apply_filters( 'sidcraft_botshield_2fa_skip_cookie_gate', false, $user ) ) { return $send; }
+		self::challenge( $user, (int) $expire > 0 );
+		return false;
+	}
+
+	/** Start the second step for $user: remember the login for ten minutes, tie it to this browser, show the page. */
+	private static function challenge( $user, $remember ) {
+		$token = wp_generate_password( 32, false ); $bind = wp_generate_password( 24, false );
 		$redirect = isset( $_REQUEST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ) : '';
-		set_transient( 'sbs2fa_' . $token, array( 'uid' => $user->ID, 'remember' => ! empty( $_POST['rememberme'] ), 'redirect' => $redirect, 'tries' => 0, 'ip' => Botvanguard_Guard::client_ip() ), 10 * MINUTE_IN_SECONDS );
-		$err = '';
+		set_transient( 'sbs2fa_' . $token, array( 'uid' => $user->ID, 'remember' => (bool) $remember, 'redirect' => $redirect, 'tries' => 0, 'ip' => Botvanguard_Guard::client_ip(), 'bind' => hash( 'sha256', $bind ) ), 10 * MINUTE_IN_SECONDS );
+		if ( ! headers_sent() ) { setcookie( 'sbs2fa_b', $bind, array( 'expires' => time() + 10 * MINUTE_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) ); }
+		$methods = self::user_methods( $user->ID ); $err = '';
 		if ( 'email' === $methods[0] && ! self::send_email_code( $token, $user ) ) { $err = self::mail_problem(); }
 		if ( 'sms' === $methods[0] ) { self::send_sms_code( $token, $user ); }
 		self::render( $token, $user, $err );
@@ -80,6 +115,8 @@ class Botvanguard_TwoFa {
 	public static function challenge_request() {
 		$token = isset( $_REQUEST['sbs_token'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_REQUEST['sbs_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the one-time token is the credential for this step
 		$s = self::session( $token ); $user = $s ? get_userdata( $s['uid'] ) : null;
+		// The login belongs to the browser that typed the password: a code or token that reaches another browser is useless.
+		if ( $s && ! empty( $s['bind'] ) && ! hash_equals( (string) $s['bind'], hash( 'sha256', isset( $_COOKIE['sbs2fa_b'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['sbs2fa_b'] ) ) : '' ) ) ) { delete_transient( 'sbs2fa_' . $token ); $s = null; $user = null; }
 		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		if ( ! $s || ! $user ) { if ( 'pk_begin' === $op || 'pk_finish' === $op ) { wp_send_json_error( array( 'message' => __( 'This login expired. Please sign in again.', 'botvanguard' ) ) ); } wp_safe_redirect( add_query_arg( 'sbs2fa', 'expired', self::login_url() ) ); exit; }
 		if ( 'post' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '' ) ) { self::render( $token, $user, '' ); exit; }
@@ -128,7 +165,7 @@ class Botvanguard_TwoFa {
 		}
 		if ( ! in_array( $method, $methods, true ) ) { return false; }
 		if ( 'totp' === $method ) {
-			$secret = (string) get_user_meta( $user->ID, 'sbs2fa_totp', true ); $step = $secret ? Botvanguard_Totp::verify( $secret, $code ) : 0;
+			$secret = self::totp_secret( $user->ID, 'sbs2fa_totp' ); $step = $secret ? Botvanguard_Totp::verify( $secret, $code ) : 0;
 			if ( $step && $step > (int) get_user_meta( $user->ID, 'sbs2fa_totp_last', true ) ) { update_user_meta( $user->ID, 'sbs2fa_totp_last', $step ); return true; }
 			return false;
 		}
@@ -237,9 +274,19 @@ class Botvanguard_TwoFa {
 	}
 
 	// ---------- required roles ----------
+	/** Does this user's role have to use a passkey while they have none registered? */
+	public static function passkey_missing( $user ) {
+		$roles = (array) Botvanguard_Hardening::get( 'pk_roles' );
+		return $user instanceof WP_User && $roles && in_array( 'passkey', Botvanguard_LoginSettings::methods_enabled(), true ) && array_intersect( (array) $user->roles, $roles ) && ! array_filter( (array) get_user_meta( $user->ID, 'sbs2fa_passkeys', true ) );
+	}
+
 	public static function enforce() {
 		if ( wp_doing_ajax() || defined( 'DOING_CRON' ) || ! is_user_logged_in() ) { return; }
 		$u = wp_get_current_user(); $s = Botvanguard_LoginSettings::all();
+		if ( self::passkey_missing( $u ) ) {
+			$deadline = (int) $s['tfa_since'] + (int) $s['tfa_grace'] * DAY_IN_SECONDS; global $pagenow;
+			if ( time() >= $deadline && ! in_array( $pagenow, array( 'profile.php', 'admin-post.php', 'admin-ajax.php', 'async-upload.php' ), true ) ) { wp_safe_redirect( admin_url( 'profile.php#sbs2fa' ) ); exit; }
+		}
 		if ( ! self::required_for( $u ) || self::user_methods( $u->ID ) || ! Botvanguard_LoginSettings::methods_enabled() ) { return; }
 		$deadline = (int) $s['tfa_since'] + (int) $s['tfa_grace'] * DAY_IN_SECONDS;
 		global $pagenow; if ( time() < $deadline || in_array( $pagenow, array( 'profile.php', 'admin-post.php', 'admin-ajax.php', 'async-upload.php' ), true ) ) { return; }
@@ -253,6 +300,7 @@ class Botvanguard_TwoFa {
 			$left = (int) Botvanguard_LoginSettings::get( 'tfa_since' ) + (int) Botvanguard_LoginSettings::get( 'tfa_grace' ) * DAY_IN_SECONDS - time();
 			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Set up two-factor login.', 'botvanguard' ) . '</strong> ' . esc_html( $left > 0 ? sprintf( /* translators: %s: time */ __( 'Your role must use a second login step. You have %s left.', 'botvanguard' ), human_time_diff( time(), time() + $left ) ) : __( 'Your role must use a second login step before you can continue.', 'botvanguard' ) ) . ' <a href="' . esc_url( admin_url( 'profile.php#sbs2fa' ) ) . '">' . esc_html__( 'Set it up now', 'botvanguard' ) . '</a></p></div>';
 		}
+		if ( self::passkey_missing( $u ) ) { echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Add a passkey.', 'botvanguard' ) . '</strong> ' . esc_html__( 'Your role must have a passkey (fingerprint, face, phone or security key).', 'botvanguard' ) . ' <a href="' . esc_url( admin_url( 'profile.php#sbs2fa' ) ) . '">' . esc_html__( 'Set it up', 'botvanguard' ) . '</a></p></div>'; }
 		$codes = get_transient( 'sbs2fa_codes_' . $u->ID );
 		if ( is_array( $codes ) ) { echo '<div class="notice notice-success"><p><strong>' . esc_html__( 'Your recovery codes. Save them now; they are shown only once and each works one time:', 'botvanguard' ) . '</strong></p><p style="font:14px/1.9 monospace;column-count:2;max-width:360px">' . esc_html( implode( "\n", $codes ) ) . '</p></div>'; delete_transient( 'sbs2fa_codes_' . $u->ID ); }
 		if ( isset( $_GET['sbs2fa_msg'] ) ) { echo '<div class="notice notice-info is-dismissible"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['sbs2fa_msg'] ) ) ) . '</p></div>'; }
@@ -276,7 +324,7 @@ class Botvanguard_TwoFa {
 		if ( in_array( 'totp', $all, true ) ) {
 			if ( in_array( 'totp', $have, true ) ) { $h = '<strong>' . esc_html__( 'On', 'botvanguard' ) . '</strong><br>' . $act( 'totp_off', __( 'Remove', 'botvanguard' ) ); }
 			elseif ( $own ) {
-				$pending = get_user_meta( $user->ID, 'sbs2fa_totp_pending', true );
+				$pending = self::totp_secret( $user->ID, 'sbs2fa_totp_pending' );
 				if ( $pending ) { $uri = Botvanguard_Totp::uri( $pending, $user->user_email ); $h = Botvanguard_Qr::svg( $uri, 4 ) . '<p>' . esc_html__( 'Scan the code with Google Authenticator, Microsoft Authenticator, Authy or 1Password. Or type this key:', 'botvanguard' ) . '<br><code>' . esc_html( trim( chunk_split( $pending, 4, ' ' ) ) ) . '</code></p>' . $act( 'totp_confirm', __( 'Turn on', 'botvanguard' ), '<input type="text" name="sbs_code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" style="width:110px"> ', 'button button-primary' ) . $act( 'totp_off', __( 'Cancel', 'botvanguard' ) ); }
 				else { $h = esc_html__( 'Use an app that makes a new 6-digit code every 30 seconds.', 'botvanguard' ) . '<br>' . $act( 'totp_start', __( 'Set up', 'botvanguard' ), '', 'button button-primary' ); }
 			} else { $h = esc_html__( 'Not set up.', 'botvanguard' ); }
@@ -322,7 +370,7 @@ class Botvanguard_TwoFa {
 		$cred = Botvanguard_WebAuthn::verify_registration( isset( $_POST['clientDataJSON'] ) ? sanitize_text_field( wp_unslash( $_POST['clientDataJSON'] ) ) : '', isset( $_POST['attestationObject'] ) ? sanitize_text_field( wp_unslash( $_POST['attestationObject'] ) ) : '', Botvanguard_WebAuthn::unb64u( $ch ) );
 		if ( is_wp_error( $cred ) ) { wp_send_json_error( array( 'message' => $cred->get_error_message() ) ); }
 		$cred['name'] = isset( $_POST['name'] ) ? substr( sanitize_text_field( wp_unslash( $_POST['name'] ) ), 0, 40 ) : ''; if ( '' === $cred['name'] ) { $cred['name'] = 'Passkey ' . ( count( $keys ) + 1 ); }
-		$keys[] = $cred; update_user_meta( $uid, 'sbs2fa_passkeys', array_values( $keys ) ); self::add_method( $uid, 'passkey' );
+		$keys[] = $cred; update_user_meta( $uid, 'sbs2fa_passkeys', array_values( $keys ) ); add_user_meta( $uid, 'sbs2fa_pkid', $cred['id'] ); self::add_method( $uid, 'passkey' );
 		wp_send_json_success();
 	}
 
@@ -340,10 +388,10 @@ class Botvanguard_TwoFa {
 		switch ( $op ) {
 			case 'email_on': if ( $own ) { self::add_method( $uid, 'email' ); } break;
 			case 'email_off': self::drop_method( $uid, 'email' ); break;
-			case 'totp_start': if ( $own ) { update_user_meta( $uid, 'sbs2fa_totp_pending', Botvanguard_Totp::secret() ); } break;
+			case 'totp_start': if ( $own ) { update_user_meta( $uid, 'sbs2fa_totp_pending', Botvanguard_Crypt::encrypt( Botvanguard_Totp::secret() ) ); } break;
 			case 'totp_confirm':
-				$p = (string) get_user_meta( $uid, 'sbs2fa_totp_pending', true ); $step = $own && $p ? Botvanguard_Totp::verify( $p, isset( $_POST['sbs_code'] ) ? sanitize_text_field( wp_unslash( $_POST['sbs_code'] ) ) : '' ) : 0;
-				if ( $step ) { update_user_meta( $uid, 'sbs2fa_totp', $p ); update_user_meta( $uid, 'sbs2fa_totp_last', $step ); delete_user_meta( $uid, 'sbs2fa_totp_pending' ); self::add_method( $uid, 'totp' ); } else { $msg = __( 'That code is not right. Try again.', 'botvanguard' ); }
+				$p = self::totp_secret( $uid, 'sbs2fa_totp_pending' ); $step = $own && $p ? Botvanguard_Totp::verify( $p, isset( $_POST['sbs_code'] ) ? sanitize_text_field( wp_unslash( $_POST['sbs_code'] ) ) : '' ) : 0;
+				if ( $step ) { update_user_meta( $uid, 'sbs2fa_totp', Botvanguard_Crypt::encrypt( $p ) ); update_user_meta( $uid, 'sbs2fa_totp_last', $step ); delete_user_meta( $uid, 'sbs2fa_totp_pending' ); self::add_method( $uid, 'totp' ); } else { $msg = __( 'That code is not right. Try again.', 'botvanguard' ); }
 				break;
 			case 'totp_off': delete_user_meta( $uid, 'sbs2fa_totp' ); delete_user_meta( $uid, 'sbs2fa_totp_pending' ); self::drop_method( $uid, 'totp' ); break;
 			case 'sms_start':
@@ -356,9 +404,9 @@ class Botvanguard_TwoFa {
 				if ( $own && is_array( $p ) && $p['exp'] > time() && hash_equals( $p['hash'], hash_hmac( 'sha256', $c, wp_salt( 'auth' ) ) ) ) { update_user_meta( $uid, 'sbs2fa_sms', $p['phone'] ); delete_user_meta( $uid, 'sbs2fa_sms_pending' ); self::add_method( $uid, 'sms' ); } else { $msg = __( 'That code is not right. Try again.', 'botvanguard' ); }
 				break;
 			case 'sms_off': delete_user_meta( $uid, 'sbs2fa_sms' ); delete_user_meta( $uid, 'sbs2fa_sms_pending' ); self::drop_method( $uid, 'sms' ); break;
-			case 'pk_remove': $k = (array) get_user_meta( $uid, 'sbs2fa_passkeys', true ); unset( $k[ $idx ] ); $k = array_values( $k ); update_user_meta( $uid, 'sbs2fa_passkeys', $k ); if ( ! $k ) { self::drop_method( $uid, 'passkey' ); } break;
+			case 'pk_remove': $k = (array) get_user_meta( $uid, 'sbs2fa_passkeys', true ); if ( isset( $k[ $idx ]['id'] ) ) { delete_user_meta( $uid, 'sbs2fa_pkid', $k[ $idx ]['id'] ); } unset( $k[ $idx ] ); $k = array_values( $k ); update_user_meta( $uid, 'sbs2fa_passkeys', $k ); if ( ! $k ) { self::drop_method( $uid, 'passkey' ); } break;
 			case 'codes': if ( $own ) { $codes = array(); $hash = array(); for ( $i = 0; $i < 10; $i++ ) { $c = strtolower( wp_generate_password( 10, false ) ); $codes[] = substr( $c, 0, 5 ) . '-' . substr( $c, 5 ); $hash[] = wp_hash_password( $c ); } update_user_meta( $uid, 'sbs2fa_recovery', $hash ); set_transient( 'sbs2fa_codes_' . $uid, $codes, 120 ); } break;
-			case 'reset': if ( current_user_can( 'manage_options' ) ) { foreach ( array( 'sbs2fa_methods', 'sbs2fa_totp', 'sbs2fa_totp_pending', 'sbs2fa_totp_last', 'sbs2fa_sms', 'sbs2fa_sms_pending', 'sbs2fa_passkeys', 'sbs2fa_recovery' ) as $k ) { delete_user_meta( $uid, $k ); } } break;
+			case 'reset': if ( current_user_can( 'manage_options' ) ) { foreach ( array( 'sbs2fa_methods', 'sbs2fa_totp', 'sbs2fa_totp_pending', 'sbs2fa_totp_last', 'sbs2fa_sms', 'sbs2fa_sms_pending', 'sbs2fa_passkeys', 'sbs2fa_pkid', 'sbs2fa_recovery' ) as $k ) { delete_user_meta( $uid, $k ); } } break;
 		}
 		$url = ( $own ? admin_url( 'profile.php' ) : admin_url( 'user-edit.php?user_id=' . $uid ) ); if ( '' !== $msg ) { $url = add_query_arg( 'sbs2fa_msg', rawurlencode( $msg ), $url ); }
 		wp_safe_redirect( $url . '#sbs2fa' ); exit;

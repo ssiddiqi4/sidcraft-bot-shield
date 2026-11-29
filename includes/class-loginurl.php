@@ -80,11 +80,9 @@ class Botvanguard_LoginUrl {
 		$ip = Botvanguard_Guard::client_ip(); if ( '' === $ip ) { return; }
 		$trusted = Botvanguard_Settings::lines( 'ip_allow' ); if ( apply_filters( 'sidcraft_botshield_trust_loopback', true ) ) { $trusted = array_merge( $trusted, array( '127.0.0.1', '::1' ) ); }
 		if ( Botvanguard_Ranges::in_list( $ip, $trusted ) || Botvanguard_Bans::is_banned( $ip ) ) { return; }
-		$k = 'sbs_wu_' . md5( $ip ); $now = time(); $win = (int) $s['url_minutes'] * MINUTE_IN_SECONDS;
-		$hits = get_transient( $k ); $hits = is_array( $hits ) ? array_values( array_filter( $hits, function ( $t ) use ( $now, $win ) { return $t > $now - $win; } ) ) : array();
-		$hits[] = $now; $hits = array_slice( $hits, -( (int) $s['url_attempts'] ) ); set_transient( $k, $hits, $win );
-		if ( count( $hits ) < (int) $s['url_attempts'] ) { return; }
-		delete_transient( $k );
+		$k = 'sbs_wu_' . $ip;
+		if ( Botvanguard_Counter::hit( $k, (int) $s['url_minutes'] * MINUTE_IN_SECONDS ) < (int) $s['url_attempts'] ) { return; }
+		Botvanguard_Counter::reset( $k );
 		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
 		Botvanguard_Log::add( 'block', 'login_url', $ip, $ua, self::request_path() );
 		Botvanguard_Bans::add( $ip, (int) $s['url_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d tries at a wrong login address in %2$d minutes', 'botvanguard' ), (int) $s['url_attempts'], (int) $s['url_minutes'] ), 'url' );

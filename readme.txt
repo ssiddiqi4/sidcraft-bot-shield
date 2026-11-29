@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.11.4
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,6 +54,22 @@ Most of the traffic that hits a small site is not people. Some of it you want: s
 * **Rate limiting:** limits for crawlers and for missing-page (404) requests, for people and bots separately. Search engines are never limited.
 * **Hardening:** hide the WordPress version, stop user name guessing (?author=1 and the REST users list), switch XML-RPC off or block its multicall trick.
 * **Blocked addresses list** with one-click unblock.
+
+= Hardening, activity log and file watch (new in 1.12) =
+
+* **JSON and raw request bodies are inspected** by the firewall, so attacks sent to the REST API, the block editor, WooCommerce or any plugin endpoint as JSON, XML or plain text are caught too. Content written by editors in the block editor is not flagged.
+* **Visitor address behind a proxy is trusted only from your proxy.** The Cloudflare or X-Forwarded-For header is believed only when the connection comes from Cloudflare's published ranges, a proxy on your own server or network, or addresses you list. X-Forwarded-For is read from the right, so a visitor cannot choose their own address. The same applies to the firewall that runs before WordPress.
+* **Authenticator-app keys are encrypted** in the database with a key made from the salts in wp-config.php. Keys saved by older versions are encrypted automatically.
+* **Two-factor login is enforced at the cookie, not only at the login form.** Social-login plugins, magic links or any other code that signs someone in directly now also reach the second step. The second step is tied to the browser that typed the password. Application passwords can optionally be switched off for users who use two-factor login.
+* **Passkey sign-in without a password** (fingerprint, face or PIN required), and an option to require a passkey for chosen roles.
+* **Fast counters and logs.** Rate limits, lockout counters, bans, the blocked log and daily totals now live in small indexed tables. A flood of bad requests costs one cheap write instead of rewriting big options, counts stay correct when requests overlap, and repeating requests from one address are counted but only listed a few times a minute.
+* **Activity log** with email alerts: sign-ins and failed sign-ins, new users, role changes, new administrators, password resets, plugin and theme installs, updates and activations, files edited in the dashboard, key site settings, application passwords, and an administrator signing in from a country not seen before.
+* **File change watch:** a fingerprint of every code file in plugins, themes, mu-plugins, wp-admin, wp-includes, the site root and uploads (PHP in uploads is never normal). It lists new, changed and deleted files, including premium and custom code, and accepts changes caused by WordPress updates by itself.
+* **Known vulnerabilities** for WordPress, plugins and themes through the WPScan API (your own token; plugin names and versions are sent to wpscan.com).
+* **Response headers:** nosniff, X-Frame-Options, Referrer-Policy, HSTS, Permissions-Policy and Content-Security-Policy (report-only by default).
+* **Dashboard hardening:** switch off the file editors, limit the login page and dashboard to chosen addresses (refused if it would lock you out), limit simultaneous logins, log everyone else out with one click, and limit REST routes to roles.
+* **CAPTCHA** (Cloudflare Turnstile, hCaptcha or Google reCAPTCHA v2) on login, registration, password reset and comments.
+* **Firewall learning** is now adjustable (0 to 30 days), and the most specific attack patterns are blocked even while learning.
 
 = Two-factor login =
 
@@ -149,6 +165,10 @@ If the emergency switch is not enough:
 
 Tip: before you change firewall or login settings, open Sidcraft BotVanguard > Dashboard and use the "Back up .htaccess", "Back up wp-config.php", "Back up php.ini" and "Back up .user.ini" buttons. Each downloads a copy of the file (it ends in .txt). php.ini and .user.ini are read from your site's main folder; which one exists depends on your host, so the button for a missing file simply tells you it was not found. Keep the wp-config.php copy private: it contains your database password.
 
+= I limited the dashboard to certain addresses and locked myself out. =
+
+Add `define( 'SIDCRAFT_BOTSHIELD_OFF', true );` to `wp-config.php` (see the emergency switch above). The address limit stops working at once. Log in, fix the list, then remove the line. The plugin also refuses to save a list that does not contain your own address.
+
 = My site is under a DDoS attack and I cannot log in. What do I do? =
 
 A DDoS attack floods your site with so many requests that it slows down or stops, and your own login may time out. Sidcraft BotVanguard has an attack mode that makes every visitor pass a short browser check before WordPress does any real work. Attack tools almost never pass it. You can switch it on without the dashboard, over FTP or your host's file manager. Use either way:
@@ -226,6 +246,24 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.0 =
+* New: the firewall inspects JSON, XML and plain-text request bodies (REST API, block editor, WooCommerce, plugin endpoints).
+* New: visitor-address headers (Cloudflare, X-Forwarded-For) are trusted only when the request really comes from your proxy; X-Forwarded-For is read from the right. Also applied to the firewall that runs before WordPress. New "Your proxy addresses" setting.
+* New: authenticator-app keys are stored encrypted; existing keys are encrypted automatically on upgrade.
+* New: two-factor login is also enforced when other code signs a user in directly (cookie gate); the second step is tied to the browser that started the login; optional switch to turn application passwords off for users with two-factor login.
+* New: sign in with a passkey (no password) and require passkeys for chosen roles.
+* New: counters, bans, the blocked log and daily totals moved from options and transients to their own tables with atomic updates; repeated identical log lines from one address are collapsed. Existing data is moved automatically.
+* New: activity log with alerts (new administrator, role change to administrator, file edit, administrator signing in from a new country).
+* New: file change watch for plugins, themes, mu-plugins, core folders, site root and uploads.
+* New: known-vulnerability lookup through WPScan (your own token).
+* New: response headers, file editor switch, admin address limit, simultaneous login limit, "log out everyone else", REST routes by role.
+* New: CAPTCHA (Turnstile, hCaptcha, reCAPTCHA v2) for login, registration, password reset and comments.
+* New: firewall learning length is a setting; critical attack patterns are blocked even while learning.
+* New tabs: Hardening and Activity. Settings export/import includes the Hardening settings (API keys only when you tick the box).
+
+= 1.11.5 =
+* New: two messages for blocked visitors on the Bots tab. One goes with the Countries rules and one with the VPN, proxy, Tor and data-centre rules. The text appears on the Access denied page in place of the standard sentence. Leave a box empty to keep the standard text. Up to 500 characters.
 
 = 1.11.4 =
 * Fixed: PHP warning "Undefined array key exclude" each time the Scan settings were opened (class-secure-admin.php line 403). The "Do not scan these paths" box read the old setting name; it now reads the saved value, so the paths you entered also show again in the box.

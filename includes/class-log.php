@@ -2,24 +2,15 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 class Botvanguard_Log {
-	const LOG = 'sidcraft_botshield_log';
-	const STATS = 'sidcraft_botshield_stats';
 
 	public static function add( $action, $reason, $ip, $ua, $path, $country = '', $time = 0 ) {
-		$time = $time ? (int) $time : time();
-		$day = gmdate( 'Ymd', $time );
-		$st  = get_option( self::STATS, array() ); $st = is_array( $st ) ? $st : array();
-		if ( ! isset( $st[ $day ] ) ) { $st[ $day ] = array( 'blocked' => 0, 'monitored' => 0, 'reasons' => array() ); }
-		$st[ $day ][ 'block' === $action ? 'blocked' : 'monitored' ]++;
-		$st[ $day ]['reasons'][ $reason ] = ( $st[ $day ]['reasons'][ $reason ] ?? 0 ) + 1;
-		krsort( $st ); $st = array_slice( $st, 0, 30, true );
-		update_option( self::STATS, $st, false );
+		global $wpdb;
+		$time = $time ? (int) $time : time(); $action = 'block' === $action ? 'block' : 'monitor';
+		$wpdb->query( $wpdb->prepare( 'INSERT INTO %i (d, r, a, n) VALUES (%d, %s, %s, 1) ON DUPLICATE KEY UPDATE n = n + 1', Botvanguard_Db::t( 'stats' ), (int) gmdate( 'Ymd', $time ), substr( (string) $reason, 0, 48 ), $action ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
 		if ( ! Botvanguard_Settings::get( 'keep_log' ) ) { return; }
-		$log = get_option( self::LOG, array() ); $log = is_array( $log ) ? $log : array();
-		array_unshift( $log, array( 't' => $time, 'a' => $action, 'r' => $reason, 'ip' => $ip, 'ua' => substr( $ua, 0, 160 ), 'p' => substr( $path, 0, 120 ), 'c' => (string) $country ) );
-		$cut = time() - 30 * DAY_IN_SECONDS;
-		$log = array_values( array_filter( array_slice( $log, 0, 500 ), function ( $r ) use ( $cut ) { return $r['t'] >= $cut; } ) );
-		update_option( self::LOG, $log, false );
+		// One address repeating the same thing is counted above but only written to the list a few times a minute.
+		if ( Botvanguard_Counter::hit( 'lg|' . $ip . '|' . $reason, 60 ) > 3 ) { return; }
+		$wpdb->insert( Botvanguard_Db::t( 'log' ), array( 't' => $time, 'a' => $action, 'r' => substr( (string) $reason, 0, 48 ), 'ip' => substr( (string) $ip, 0, 45 ), 'ua' => substr( (string) $ua, 0, 160 ), 'p' => substr( (string) $path, 0, 200 ), 'c' => substr( (string) $country, 0, 4 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/** Reason codes grouped into the types shown on the overview card. */
@@ -53,17 +44,26 @@ class Botvanguard_Log {
 
 	/** Totals for the last $days days: array( blocked, monitored, by_type => array( type => count ) ). */
 	public static function summary( $days ) {
-		$out = array( 'blocked' => 0, 'monitored' => 0, 'by_type' => array() );
-		$from = gmdate( 'Ymd', time() - ( $days - 1 ) * DAY_IN_SECONDS );
-		foreach ( self::stats() as $day => $d ) {
-			if ( (string) $day < $from ) { continue; }
-			$out['blocked'] += (int) $d['blocked']; $out['monitored'] += (int) $d['monitored'];
-			foreach ( (array) $d['reasons'] as $r => $n ) { $t = self::type_of( $r ); $out['by_type'][ $t ] = ( $out['by_type'][ $t ] ?? 0 ) + (int) $n; }
+		global $wpdb; $out = array( 'blocked' => 0, 'monitored' => 0, 'by_type' => array() );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT r, a, SUM(n) AS n FROM %i WHERE d >= %d GROUP BY r, a', Botvanguard_Db::t( 'stats' ), (int) gmdate( 'Ymd', time() - ( $days - 1 ) * DAY_IN_SECONDS ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( (array) $rows as $r ) {
+			$n = (int) $r['n'];
+			if ( 'block' === $r['a'] ) { $out['blocked'] += $n; } else { $out['monitored'] += $n; }
+			$t = self::type_of( $r['r'] ); $out['by_type'][ $t ] = ( $out['by_type'][ $t ] ?? 0 ) + $n;
 		}
 		return $out;
 	}
 
-	public static function entries() { $l = get_option( self::LOG, array() ); return is_array( $l ) ? $l : array(); }
-	public static function stats() { $s = get_option( self::STATS, array() ); return is_array( $s ) ? $s : array(); }
-	public static function clear() { delete_option( self::LOG ); delete_option( self::STATS ); }
+	/** The newest 500 entries (last 30 days), as before: t, a, r, ip, ua, p, c. */
+	public static function entries() {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT t, a, r, ip, ua, p, c FROM %i WHERE t >= %d ORDER BY id DESC LIMIT 500', Botvanguard_Db::t( 'log' ), time() - 30 * DAY_IN_SECONDS ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( (array) $rows as &$r ) { $r['t'] = (int) $r['t']; }
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	public static function clear() {
+		global $wpdb;
+		foreach ( array( 'log', 'stats' ) as $n ) { $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', Botvanguard_Db::t( $n ) ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
 }

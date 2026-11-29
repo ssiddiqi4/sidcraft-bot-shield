@@ -13,6 +13,7 @@ class Botvanguard_Config {
 			'login'    => 'Botvanguard_LoginSettings',
 			'scan'     => 'Botvanguard_ScanSettings',
 			'ddos'     => 'Botvanguard_Ddos',
+			'hardening' => 'Botvanguard_Hardening',
 		);
 	}
 
@@ -22,6 +23,7 @@ class Botvanguard_Config {
 			'settings' => array( 'vpn_api_key' ),
 			'firewall' => array( 'ab_key' ),
 			'login'    => array( 'twilio_sid', 'twilio_token', 'twilio_from' ),
+			'hardening' => array( 'captcha_secret', 'vuln_key' ),
 		);
 	}
 

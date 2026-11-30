@@ -97,8 +97,8 @@ class Botvanguard_TwoFa {
 	private static function challenge( $user, $remember ) {
 		$token = wp_generate_password( 32, false ); $bind = wp_generate_password( 24, false );
 		$redirect = isset( $_REQUEST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ) : '';
-		set_transient( 'sbs2fa_' . $token, array( 'uid' => $user->ID, 'remember' => (bool) $remember, 'redirect' => $redirect, 'tries' => 0, 'ip' => Botvanguard_Guard::client_ip(), 'bind' => hash( 'sha256', $bind ) ), 10 * MINUTE_IN_SECONDS );
-		if ( ! headers_sent() ) { setcookie( 'sbs2fa_b', $bind, array( 'expires' => time() + 10 * MINUTE_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) ); }
+		$set = ! headers_sent() && setcookie( 'sbs2fa_b', $bind, array( 'expires' => time() + 10 * MINUTE_IN_SECONDS, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		set_transient( 'sbs2fa_' . $token, array_merge( array( 'uid' => $user->ID, 'remember' => (bool) $remember, 'redirect' => $redirect, 'tries' => 0, 'ip' => Botvanguard_Guard::client_ip() ), $set ? array( 'bind' => hash( 'sha256', $bind ) ) : array() ), 10 * MINUTE_IN_SECONDS ); // no cookie could be sent (output already started): the login is then not tied to the browser.
 		$methods = self::user_methods( $user->ID ); $err = '';
 		if ( 'email' === $methods[0] && ! self::send_email_code( $token, $user ) ) { $err = self::mail_problem(); }
 		if ( 'sms' === $methods[0] ) { self::send_sms_code( $token, $user ); }
@@ -115,8 +115,8 @@ class Botvanguard_TwoFa {
 	public static function challenge_request() {
 		$token = isset( $_REQUEST['sbs_token'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_REQUEST['sbs_token'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the one-time token is the credential for this step
 		$s = self::session( $token ); $user = $s ? get_userdata( $s['uid'] ) : null;
-		// The login belongs to the browser that typed the password: a code or token that reaches another browser is useless.
-		if ( $s && ! empty( $s['bind'] ) && ! hash_equals( (string) $s['bind'], hash( 'sha256', isset( $_COOKIE['sbs2fa_b'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['sbs2fa_b'] ) ) : '' ) ) ) { delete_transient( 'sbs2fa_' . $token ); $s = null; $user = null; }
+		// The login belongs to the browser that typed the password: a different cookie is refused; a missing one (a cache or proxy dropped it) is accepted from the same address.
+		if ( $s && ! empty( $s['bind'] ) && ( isset( $_COOKIE['sbs2fa_b'] ) ? ! hash_equals( (string) $s['bind'], hash( 'sha256', sanitize_text_field( wp_unslash( $_COOKIE['sbs2fa_b'] ) ) ) ) : ( ! empty( $s['ip'] ) && $s['ip'] !== Botvanguard_Guard::client_ip() ) ) ) { delete_transient( 'sbs2fa_' . $token ); $s = null; $user = null; }
 		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		if ( ! $s || ! $user ) { if ( 'pk_begin' === $op || 'pk_finish' === $op ) { wp_send_json_error( array( 'message' => __( 'This login expired. Please sign in again.', 'botvanguard' ) ) ); } wp_safe_redirect( add_query_arg( 'sbs2fa', 'expired', self::login_url() ) ); exit; }
 		if ( 'post' !== ( isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '' ) ) { self::render( $token, $user, '' ); exit; }

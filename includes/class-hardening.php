@@ -88,6 +88,11 @@ class Botvanguard_Hardening {
 		$o['captcha_site'] = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) ( $in['captcha_site'] ?? '' ) );
 		$sec = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) ( $in['captcha_secret'] ?? '' ) );
 		$o['captcha_secret'] = ! empty( $in['captcha_secret_clear'] ) ? '' : ( '' !== $sec ? $sec : (string) $old['captcha_secret'] ); // a blank box keeps the saved key.
+		if ( 'off' !== $o['captcha'] ) {
+			if ( '' === $o['captcha_site'] || '' === $o['captcha_secret'] ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: it needs both the site key and the secret key.', 'botvanguard' ), 'error' ); }
+			elseif ( false === Botvanguard_Captcha::secret_ok( $o['captcha'], $o['captcha_secret'] ) ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: the provider says the secret key is not valid. Check that you copied the secret key (not the site key) from the right account.', 'botvanguard' ), 'error' ); }
+			else { add_settings_error( 'botvanguard_hard', 'captcha_test', __( 'CAPTCHA is on. Before you log out, open the login page in a private window and check that the box appears and that you can log in. Addresses in “Never block these addresses” and addresses you logged in from are never asked.', 'botvanguard' ), 'warning' ); }
+		}
 		$o['captcha_where'] = array(); foreach ( $d['captcha_where'] as $k => $v ) { $o['captcha_where'][ $k ] = empty( $in['captcha_where'][ $k ] ) ? 0 : 1; }
 		$o['activity_days'] = max( 7, min( 730, (int) ( $in['activity_days'] ?? 90 ) ) );
 		$o['alert_email']   = ( isset( $in['alert_email'] ) && is_email( $in['alert_email'] ) ) ? sanitize_email( $in['alert_email'] ) : '';

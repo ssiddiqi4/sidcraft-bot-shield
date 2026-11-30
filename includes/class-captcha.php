@@ -40,6 +40,9 @@ class Botvanguard_Captcha {
 	/** True when the visitor passed. */
 	private static function passed() {
 		$s = Botvanguard_Hardening::all(); $p = self::providers()[ $s['captcha'] ];
+		$ip = Botvanguard_Guard::client_ip();
+		// Addresses you listed as never blocked, and addresses an administrator logged in from, are never asked: a CAPTCHA that fails to load must not lock the owner out.
+		if ( '' !== $ip && ( Botvanguard_Ranges::in_list( $ip, Botvanguard_Settings::lines( 'ip_allow' ) ) || Botvanguard_Guard::is_admin_ip( $ip ) ) ) { return true; }
 		$resp = isset( $_POST[ $p['field'] ] ) ? sanitize_text_field( wp_unslash( $_POST[ $p['field'] ] ) ) : '';
 		if ( '' === $resp ) { return false; }
 		$r = wp_safe_remote_post( $p['verify'], array( 'timeout' => 8, 'body' => array( 'secret' => $s['captcha_secret'], 'response' => $resp, 'remoteip' => Botvanguard_Guard::client_ip() ) ) );
@@ -48,7 +51,17 @@ class Botvanguard_Captcha {
 		return is_array( $j ) && ! empty( $j['success'] );
 	}
 
-	private static function error() { return __( 'Please confirm that you are not a robot.', 'botvanguard' ); }
+	private static function error() { return __( 'Please confirm that you are not a robot. If the box does not appear, the site key is probably not allowed for this address: check it in your CAPTCHA provider account.', 'botvanguard' ); }
+
+	/** Does the provider accept this secret key? A wrong secret is the common way to lock yourself out. null = could not find out. */
+	public static function secret_ok( $provider, $secret ) {
+		$all = self::providers(); if ( ! isset( $all[ $provider ] ) || '' === $secret ) { return null; }
+		$r = wp_safe_remote_post( $all[ $provider ]['verify'], array( 'timeout' => 8, 'body' => array( 'secret' => $secret, 'response' => 'botvanguard-key-test' ) ) );
+		if ( is_wp_error( $r ) ) { return null; }
+		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true ); if ( ! is_array( $j ) ) { return null; }
+		$codes = array_map( 'strval', (array) ( $j['error-codes'] ?? $j['error_codes'] ?? array() ) );
+		return ! array_intersect( $codes, array( 'invalid-input-secret', 'invalid-secret', 'missing-input-secret', 'bad-request' ) );
+	}
 
 	public static function check_login( $user, $login = '', $password = '' ) {
 		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] || 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) || '' === (string) $login || '' === (string) $password ) { return $user; }

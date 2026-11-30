@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.2
+Stable tag: 1.12.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -244,6 +244,10 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.3 =
+* Fixed: a CAPTCHA that cannot load could lock the owner out of the login page. The secret key is now tested when you save (a key the provider rejects switches the CAPTCHA off with a message), addresses in "Never block these addresses" and addresses an administrator logged in from are never asked, and the message tells what to check.
+* Fixed: two-factor login could refuse every code when the browser cookie that ties the login to the browser could not be sent (output already started) or was dropped by a cache or proxy. The tie is now used only when the cookie was sent, and a missing cookie is accepted from the same address.
 
 = 1.12.2 =
 * Readme: the long feature list moved from its own section (which the readme parser merges into the Description) to the first FAQ answer, so the Description stays under the 2,500-character limit.

@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.3
+Stable tag: 1.12.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,8 +34,6 @@ Most of the traffic that hits a small site is not people. Some of it you want: s
 * **Attack probes:** requests for `/shell`, `/.env`, `/phpmyadmin`, `/.git` and similar. The address that sent one is banned for a while.
 * **Fake bots:** a visitor that says it is Googlebot, Bingbot, Applebot, Yahoo, Yandex or Baidu is checked through DNS. If the address does not belong to that company, it is blocked.
 
-Also included: country, address, VPN and Tor rules; a web application firewall (now inspecting JSON bodies too); two-factor login and passkeys; a custom login address; a malware and file-change scan; an activity log; response headers; CAPTCHA; and DDoS protection. The full list is in the FAQ under "What can it do, in detail?".
-
 == Installation ==
 
 1. Upload the plugin and activate it.
@@ -46,6 +44,10 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 If your site is behind Cloudflare, choose Cloudflare in "Is your site behind Cloudflare or another proxy?" so that visitors' real addresses are used.
 
 == Frequently Asked Questions ==
+
+= What else is included? =
+
+Also included: country, address, VPN and Tor rules; a web application firewall (now inspecting JSON bodies too); two-factor login and passkeys; a custom login address; a malware and file-change scan; an activity log; response headers; CAPTCHA; and DDoS protection. The full list is in the FAQ under "What can it do, in detail?".
 
 = What can it do, in detail? =
 
@@ -238,12 +240,24 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 * **CAPTCHA (only if you turn it on):** the visitor's browser loads the provider's script and the answer is checked with the provider you choose: Cloudflare Turnstile (challenges.cloudflare.com, [privacy](https://www.cloudflare.com/privacypolicy/)), hCaptcha (hcaptcha.com, [privacy](https://www.hcaptcha.com/privacy)) or Google reCAPTCHA (google.com/recaptcha, [privacy](https://policies.google.com/privacy)). The visitor's address and the CAPTCHA answer are sent when a login, registration, password reset or comment form is submitted.
 * **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes are sent to wpscan.com once a week ([terms](https://wpscan.com/terms-and-conditions), [privacy](https://wpscan.com/privacy)).
 
+== Other plugins from the same author ==
+
+* [Sidcraft Media Offload](https://wordpress.org/plugins/sidcraft-cloud-media-offload)
+* [Sidcraft Page Builder](https://wordpress.org/plugins/sidcraft-page-builder)
+* [Sidcraft Commerce for Sidcraft Page Builder](https://wordpress.org/plugins/sidcraft-commerce-for-sidcraft-page-builder)
+* [Sidcraft Restaurant](https://wordpress.org/plugins/sidcraft-restaurant-for-sidcraft-commerce)
+* [VidCellar](https://wordpress.org/plugins/vidcellar-lite)
+* [Canvasly Web Studio](https://canvasly.pro)
+
 == Screenshots ==
 
 1. Settings: choose which bots are welcome and which are blocked.
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.4 =
+* New: "Other plugins from the same author" card on the Dashboard, and the same list in the readme. Plain links; nothing is fetched or sent.
 
 = 1.12.3 =
 * Fixed: a CAPTCHA that cannot load could lock the owner out of the login page. The secret key is now tested when you save (a key the provider rejects switches the CAPTCHA off with a message), addresses in "Never block these addresses" and addresses an administrator logged in from are never asked, and the message tells what to check.

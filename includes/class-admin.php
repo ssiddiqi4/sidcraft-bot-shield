@@ -317,6 +317,7 @@ class Botvanguard_Admin {
 			foreach ( $entries as $r ) { echo '<tr><td><code>' . esc_html( $r['ip'] ) . '</code></td><td>' . esc_html( human_time_diff( $r['t'] ) . ' · ' . self::reason_label( $r['r'] ) ) . '</td></tr>'; }
 			echo '</tbody></table><p><a href="' . esc_url( $base . '-log' ) . '">' . esc_html__( 'Full blocked log', 'botvanguard' ) . '</a></p>';
 		}
+		Botvanguard_Other::render();
 	}
 
 	// ---- WordPress dashboard widget ----

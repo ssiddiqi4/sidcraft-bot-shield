@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.1
+Stable tag: 1.12.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,12 +34,22 @@ Most of the traffic that hits a small site is not people. Some of it you want: s
 * **Attack probes:** requests for `/shell`, `/.env`, `/phpmyadmin`, `/.git` and similar. The address that sent one is banned for a while.
 * **Fake bots:** a visitor that says it is Googlebot, Bingbot, Applebot, Yahoo, Yandex or Baidu is checked through DNS. If the address does not belong to that company, it is blocked.
 
-Also included: country, address, VPN and Tor rules; a web application firewall (now inspecting JSON bodies too); two-factor login and passkeys; a custom login address; a malware and file-change scan; an activity log; response headers; CAPTCHA; and DDoS protection. The full list is under "Features in detail".
+Also included: country, address, VPN and Tor rules; a web application firewall (now inspecting JSON bodies too); two-factor login and passkeys; a custom login address; a malware and file-change scan; an activity log; response headers; CAPTCHA; and DDoS protection. The full list is in the FAQ under "What can it do, in detail?".
 
-== Features in detail ==
+== Installation ==
 
-= Countries, addresses, VPN and Tor =
+1. Upload the plugin and activate it.
+2. Open Sidcraft BotVanguard in the WordPress menu (it has its own Dashboard).
+3. Leave it in Monitor mode for a few days and look at Recent activity.
+4. When the list looks right, choose Block and save.
 
+If your site is behind Cloudflare, choose Cloudflare in "Is your site behind Cloudflare or another proxy?" so that visitors' real addresses are used.
+
+== Frequently Asked Questions ==
+
+= What can it do, in detail? =
+
+**Countries, addresses, VPN and Tor**
 * **Block countries:** pick the countries you do not want.
 * **Only allow countries:** pick the countries that may visit; everyone else is blocked.
 * **Block addresses:** IPv4 and IPv6, single addresses, ranges such as 203.0.113.0/24 and from - to ranges.
@@ -49,8 +59,7 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * Search engines and AI assistants can be exempt from these rules (on by default), because Google and others crawl from the USA. Logged-in users, your own addresses and wp-cron are never blocked.
 * The visitor's country is read from Cloudflare, CloudFront or your server when available. Otherwise upload a free country database (.mmdb, for example GeoLite2-Country or DB-IP Lite).
 
-= Advanced firewall =
-
+**Advanced firewall**
 * **Web application firewall:** stops SQL injection, cross-site scripting, file inclusion and directory traversal, code execution (PHP, shell, Log4Shell, Shellshock, PHP object injection) and malicious file uploads. Every rule can be switched off, and you can allow specific pages and fields.
 * **Learning mode:** a new install only records for 7 days, learns from what administrators do, then turns on by itself. Administrators are never blocked.
 * **Extended protection:** optionally runs the firewall before WordPress and every other plugin loads (auto_prepend_file, set up for you and removed again with one click).
@@ -59,8 +68,7 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Hardening:** hide the WordPress version, stop user name guessing (?author=1 and the REST users list), switch XML-RPC off or block its multicall trick.
 * **Blocked addresses list** with one-click unblock.
 
-= Hardening, activity log and file watch (new in 1.12) =
-
+**Hardening, activity log and file watch (new in 1.12)**
 * **JSON and raw request bodies are inspected** by the firewall, so attacks sent to the REST API, the block editor, WooCommerce or any plugin endpoint as JSON, XML or plain text are caught too. Content written by editors in the block editor is not flagged.
 * **Visitor address behind a proxy is trusted only from your proxy.** The Cloudflare or X-Forwarded-For header is believed only when the connection comes from Cloudflare's published ranges, a proxy on your own server or network, or addresses you list. X-Forwarded-For is read from the right, so a visitor cannot choose their own address. The same applies to the firewall that runs before WordPress.
 * **Authenticator-app keys are encrypted** in the database with a key made from the salts in wp-config.php. Keys saved by older versions are encrypted automatically.
@@ -75,30 +83,26 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **CAPTCHA** (Cloudflare Turnstile, hCaptcha or Google reCAPTCHA v2) on login, registration, password reset and comments.
 * **Firewall learning** is now adjustable (0 to 30 days), and the most specific attack patterns are blocked even while learning.
 
-= Two-factor login =
-
+**Two-factor login**
 * **Four ways to confirm a login:** a code by email, a code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password and others; the QR code is made on your own server), a text message (through your own Twilio account), or a passkey (fingerprint, face, phone or security key).
 * **Recovery codes** for when a phone or key is lost, and a reset button for administrators.
 * **Choose which roles must use it,** with a grace period to set it up. Anyone can also turn it on for themselves under Users > Profile.
 * Wrong codes count as failed logins, so the lockout rules apply. After 5 wrong codes the login starts over.
 * Works with the normal login page and with the custom login address. REST API, XML-RPC and application passwords are not affected.
 
-= Custom login address =
-
+**Custom login address**
 * Move the login page from /wp-login.php and /wp-admin to an address only you know, for example example.com/mysecret.
 * Visitors who keep opening the old addresses are blocked: you set the number of tries, the minutes and the days (or for good).
 * Visitors who open the old addresses see a "page not found" (or are sent to the home page or an address you choose). Logged-in users and admin-ajax.php are not affected.
 * The new address is emailed to the administrator, and a wp-config.php line switches the feature off if it is ever forgotten.
 
-= Bots that search for missing pages =
-
+**Bots that search for missing pages**
 * Set how many missing pages (404) in how many minutes block an address, and for how many days, or for good.
 * Search engines, logged-in users, your own addresses and common browser requests (favicon, robots.txt) are not counted.
 * **Email alert** with the IP address, its host name (for example badperson.example.com), the reason and how long it is blocked, with a link to unblock it. An hourly limit prevents mail floods.
 * **Unblock:** from the list of blocked addresses, from the email link, or, if you blocked yourself, with the "Email me an unlock link" button that a blocked visitor sees.
 
-= Malware scan =
-
+**Malware scan**
 * **Core files:** compares every WordPress file with the official version and reports changed, missing and unknown files. Repair restores the official file.
 * **Plugin files:** compares plugins from WordPress.org with the official version.
 * **Malware and backdoors:** looks for web shells, hidden or encoded code, code that runs visitor input, hacked .htaccess files, and PHP in the uploads folder. Hidden PHP inside images is checked too.
@@ -110,8 +114,7 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Works on any host:** the scan runs in short steps and continues in the background. For each result you can view the file, repair it, delete it, ignore it or mark it as fixed.
 * Files that match WordPress.org are trusted and skipped by the malware check, which keeps false alarms low.
 
-= Safe by design =
-
+**Safe by design**
 * **Monitor mode first.** After installing, nothing is blocked. The plugin only lists what it would block, so you can check the list before you switch to blocking.
 * **People are never blocked** because of their browser: anything that looks like a normal browser passes. Logged-in users, your own addresses and the server itself are always allowed.
 * **Only page requests** are checked for browser names. Forms, payment webhooks, apps and the REST API keep working.
@@ -120,20 +123,9 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Test tool:** type a browser name and see what would happen.
 * Optional extras: a hidden trap link for robots that ignore robots.txt, and a speed limit per address.
 
-= Honest limits =
-
+**Honest limits**
 VPN and country detection is never perfect: lists lag behind new VPN servers, and a visitor can use an address from another country. A country rule with no country source finds every visitor “unknown” (you choose what happens then). The scanner looks for known patterns and changes against official files; it cannot promise to find every kind of malware, and it does not use a cloud database of signatures. Keep backups. The firewall catches common attack patterns, but it is not a replacement for keeping WordPress, plugins and themes up to date. A browser name can be faked. Search engines that publish how to verify them (Google, Bing, Apple, Yahoo, Yandex, Baidu) are verified. Most AI companies do not publish a way to prove who is calling, so their crawlers are recognised by name only. A determined scraper that pretends to be a normal browser or an AI crawler can get through. This plugin removes the bulk of the noise and the obvious abuse; it is not a replacement for a firewall such as Cloudflare or a security plugin.
 
-== Installation ==
-
-1. Upload the plugin and activate it.
-2. Open Sidcraft BotVanguard in the WordPress menu (it has its own Dashboard).
-3. Leave it in Monitor mode for a few days and look at Recent activity.
-4. When the list looks right, choose Block and save.
-
-If your site is behind Cloudflare, choose Cloudflare in "Is your site behind Cloudflare or another proxy?" so that visitors' real addresses are used.
-
-== Frequently Asked Questions ==
 
 = Will this block Google? =
 
@@ -252,6 +244,9 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.2 =
+* Readme: the long feature list moved from its own section (which the readme parser merges into the Description) to the first FAQ answer, so the Description stays under the 2,500-character limit.
 
 = 1.12.1 =
 * Plugin Check clean-up: minimum WordPress version is now 6.2 (the database code uses table-name placeholders from 6.2), shorter Description with the long feature list moved to "Features in detail", External services entries for CAPTCHA and WPScan, one translatable string fixed, annotations on three intentional core-hook and provider-script lines.

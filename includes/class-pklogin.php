@@ -70,7 +70,8 @@ class Botvanguard_PkLogin {
 			if ( strlen( $ad ) < 37 || ! ( ord( $ad[32] ) & 4 ) ) { $fail( __( 'The passkey was not checked with a fingerprint, face or PIN.', 'botvanguard' ) ); } // user verification is what makes it two factors.
 			$res = Botvanguard_WebAuthn::verify_assertion( $in, Botvanguard_WebAuthn::unb64u( $ch ), $creds );
 			if ( is_wp_error( $res ) ) { $fail(); }
-			$user = apply_filters( 'authenticate', $user, $user->user_login, '' ); // lets lockout and "is this user allowed" rules say no.
+			$user = apply_filters( 'authenticate', $user, // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook, so lockout and "is this user allowed" rules apply to passkey sign-in too.
+				 $user->user_login, '' ); // lets lockout and "is this user allowed" rules say no.
 			if ( is_wp_error( $user ) || ! $user instanceof WP_User ) { $fail( is_wp_error( $user ) ? wp_strip_all_tags( $user->get_error_message() ) : '' ); }
 			update_user_meta( $user->ID, 'sbs2fa_passkeys', $res );
 			Botvanguard_TwoFa::allow_next();

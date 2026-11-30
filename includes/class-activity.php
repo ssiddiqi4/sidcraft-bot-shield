@@ -101,7 +101,7 @@ class Botvanguard_Activity {
 	private static function mail( $subject, $msg ) {
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		$ip   = Botvanguard_Guard::client_ip();
-		Botvanguard_Mailer::send( self::alert_to(), '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( 'Address: %1$s' . "\n" . 'Site: %2$s', 'botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
+		Botvanguard_Mailer::send( self::alert_to(), '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( "Address: %1\$s\nSite: %2\$s", 'botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
 	}
 
 	/** An administrator signed in from a country they have not used before. The first sign-in only records the country. */

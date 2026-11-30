@@ -2,10 +2,10 @@
 Contributors: ssiddiqi4
 Donate link: https://paypal.me/SSiddiqi275
 Tags: two-factor, 2fa, passkey, firewall, security
-Requires at least: 6.0
+Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,10 @@ Most of the traffic that hits a small site is not people. Some of it you want: s
 * **Visitors that send no browser name at all.**
 * **Attack probes:** requests for `/shell`, `/.env`, `/phpmyadmin`, `/.git` and similar. The address that sent one is banned for a while.
 * **Fake bots:** a visitor that says it is Googlebot, Bingbot, Applebot, Yahoo, Yandex or Baidu is checked through DNS. If the address does not belong to that company, it is blocked.
+
+Also included: country, address, VPN and Tor rules; a web application firewall (now inspecting JSON bodies too); two-factor login and passkeys; a custom login address; a malware and file-change scan; an activity log; response headers; CAPTCHA; and DDoS protection. The full list is under "Features in detail".
+
+== Features in detail ==
 
 = Countries, addresses, VPN and Tor =
 
@@ -239,6 +243,8 @@ By default this plugin contacts no external service about your visitors.
 * **Your own site:** the scan sends requests to your own website address to check whether backup or log files can be downloaded.
 
 Downloaded lists and the uploaded database are stored in wp-content/uploads/sidcraft-bot-shield/ (protected from direct access).
+* **CAPTCHA (only if you turn it on):** the visitor's browser loads the provider's script and the answer is checked with the provider you choose: Cloudflare Turnstile (challenges.cloudflare.com, [privacy](https://www.cloudflare.com/privacypolicy/)), hCaptcha (hcaptcha.com, [privacy](https://www.hcaptcha.com/privacy)) or Google reCAPTCHA (google.com/recaptcha, [privacy](https://policies.google.com/privacy)). The visitor's address and the CAPTCHA answer are sent when a login, registration, password reset or comment form is submitted.
+* **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes are sent to wpscan.com once a week ([terms](https://wpscan.com/terms-and-conditions), [privacy](https://wpscan.com/privacy)).
 
 == Screenshots ==
 
@@ -246,6 +252,9 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.1 =
+* Plugin Check clean-up: minimum WordPress version is now 6.2 (the database code uses table-name placeholders from 6.2), shorter Description with the long feature list moved to "Features in detail", External services entries for CAPTCHA and WPScan, one translatable string fixed, annotations on three intentional core-hook and provider-script lines.
 
 = 1.12.0 =
 * New: the firewall inspects JSON, XML and plain-text request bodies (REST API, block editor, WooCommerce, plugin endpoints).

@@ -43,7 +43,7 @@ class Botvanguard_Crypt {
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT umeta_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN (%s, %s) AND meta_value NOT LIKE %s AND meta_value NOT LIKE %s", 'sbs2fa_totp', 'sbs2fa_totp_pending', 'enc1:%', 'enc2:%' ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- one-time upgrade of our own meta.
 		foreach ( (array) $rows as $r ) {
 			$e = self::encrypt( $r['meta_value'] );
-			if ( $e !== $r['meta_value'] ) { $wpdb->update( $wpdb->usermeta, array( 'meta_value' => $e ), array( 'umeta_id' => $r['umeta_id'] ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			if ( $e !== $r['meta_value'] ) { $wpdb->update( $wpdb->usermeta, array( 'meta_value' => $e ), array( 'umeta_id' => $r['umeta_id'] ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- updating our own rows by their primary key.
 		}
 		if ( function_exists( 'wp_cache_flush_group' ) ) { wp_cache_flush_group( 'user_meta' ); }
 	}

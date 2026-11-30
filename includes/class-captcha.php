@@ -7,12 +7,14 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 class Botvanguard_Captcha {
 
 	private static function providers() {
+		// phpcs:disable PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- the CAPTCHA provider's own script is what shows the widget; it is only loaded when the owner turns CAPTCHA on, and is listed under External services in readme.txt.
 		return array(
 			'turnstile' => array( 'js' => 'https://challenges.cloudflare.com/turnstile/v0/api.js', 'class' => 'cf-turnstile', 'field' => 'cf-turnstile-response', 'verify' => 'https://challenges.cloudflare.com/turnstile/v0/siteverify' ),
 			'hcaptcha'  => array( 'js' => 'https://js.hcaptcha.com/1/api.js', 'class' => 'h-captcha', 'field' => 'h-captcha-response', 'verify' => 'https://api.hcaptcha.com/siteverify' ),
 			'recaptcha' => array( 'js' => 'https://www.google.com/recaptcha/api.js', 'class' => 'g-recaptcha', 'field' => 'g-recaptcha-response', 'verify' => 'https://www.google.com/recaptcha/api/siteverify' ),
 		);
 	}
+		// phpcs:enable PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 
 	public static function active() {
 		$s = Botvanguard_Hardening::all();

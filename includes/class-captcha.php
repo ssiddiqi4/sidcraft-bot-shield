@@ -37,6 +37,9 @@ class Botvanguard_Captcha {
 		echo '<div class="' . esc_attr( $p['class'] ) . '" data-sitekey="' . esc_attr( $s['captcha_site'] ) . '" style="margin:8px 0 12px"></div>';
 	}
 
+	/** Answers already checked in this request, so that a second check of the same form does not fail. */
+	private static $checked = array();
+
 	/** True when the visitor passed. */
 	private static function passed() {
 		$s = Botvanguard_Hardening::all(); $p = self::providers()[ $s['captcha'] ];
@@ -45,6 +48,13 @@ class Botvanguard_Captcha {
 		if ( '' !== $ip && ( Botvanguard_Ranges::in_list( $ip, Botvanguard_Settings::lines( 'ip_allow' ) ) || Botvanguard_Guard::is_admin_ip( $ip ) ) ) { return true; }
 		$resp = isset( $_POST[ $p['field'] ] ) ? sanitize_text_field( wp_unslash( $_POST[ $p['field'] ] ) ) : '';
 		if ( '' === $resp ) { return false; }
+		// An answer can be verified only once by the provider, but one form can be checked twice (a plugin's lost-password form runs the hook, then WordPress runs it again).
+		if ( isset( self::$checked[ $resp ] ) ) { return self::$checked[ $resp ]; }
+		self::$checked[ $resp ] = self::verify( $p, $s, $resp );
+		return self::$checked[ $resp ];
+	}
+
+	private static function verify( $p, $s, $resp ) {
 		$r = wp_safe_remote_post( $p['verify'], array( 'timeout' => 8, 'body' => array( 'secret' => $s['captcha_secret'], 'response' => $resp, 'remoteip' => Botvanguard_Guard::client_ip() ) ) );
 		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return (bool) $s['captcha_open']; } // the service cannot be reached: do not lock people out of their own site.
 		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true );
@@ -63,10 +73,17 @@ class Botvanguard_Captcha {
 		return ! array_intersect( $codes, array( 'invalid-input-secret', 'invalid-secret', 'missing-input-secret', 'bad-request' ) );
 	}
 
+	/** Is this VidCellar's front-end sign-in form? It posts to its own page, shows our widget and signs in with wp_signon(). The test mirrors the one VidCellar uses to pick its handler, so leaving the field out does not sign anyone in. */
+	private static function vidcellar_login() {
+		return isset( $_POST['vcm_action'] ) && is_string( $_POST['vcm_action'] ) && 'login' === sanitize_key( wp_unslash( $_POST['vcm_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only decides whether to ask for the CAPTCHA.
+	}
+
 	public static function check_login( $user, $login = '', $password = '' ) {
-		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] || 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) || '' === (string) $login || '' === (string) $password ) { return $user; }
+		$vidcellar = self::vidcellar_login();
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] || ( ! $vidcellar && 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) ) || '' === (string) $login || '' === (string) $password ) { return $user; }
 		if ( ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) { return $user; }
-		if ( isset( $_GET['action'] ) && in_array( sanitize_key( wp_unslash( $_GET['action'] ) ), array( 'sbs2fa', 'sbs_pk' ), true ) ) { return $user; }
+		// The second-step and passkey screens of wp-login.php have no widget. Never skip a VidCellar sign-in because of an address parameter.
+		if ( ! $vidcellar && isset( $_GET['action'] ) && in_array( sanitize_key( wp_unslash( $_GET['action'] ) ), array( 'sbs2fa', 'sbs_pk' ), true ) ) { return $user; }
 		return self::passed() ? $user : new WP_Error( 'sbs_captcha', self::error() );
 	}
 

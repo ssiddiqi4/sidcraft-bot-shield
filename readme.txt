@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.4
+Stable tag: 1.12.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -255,6 +255,10 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.12.5 =
+* Fix: the CAPTCHA on VidCellar's front-end login form was shown but not checked. It is now verified like the WordPress login.
+* Fix: with a CAPTCHA on password resets, VidCellar's "Forgot password" form was refused even when the CAPTCHA was solved.
 
 = 1.12.4 =
 * New: "Other plugins from the same author" card on the Dashboard, and the same list in the readme. Plain links; nothing is fetched or sent.

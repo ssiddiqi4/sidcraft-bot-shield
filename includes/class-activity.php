@@ -120,7 +120,7 @@ class Botvanguard_Activity {
 	// ---- reading ----
 	public static function labels() {
 		return array(
-			'login' => __( 'Signed in', 'botvanguard' ), 'login_failed' => __( 'Failed sign-in', 'botvanguard' ), 'user_created' => __( 'User created', 'botvanguard' ), 'user_deleted' => __( 'User deleted', 'botvanguard' ),
+			'login' => __( 'Signed in', 'botvanguard' ), 'recovery' => __( 'Recovery link used', 'botvanguard' ), 'login_failed' => __( 'Failed sign-in', 'botvanguard' ), 'user_created' => __( 'User created', 'botvanguard' ), 'user_deleted' => __( 'User deleted', 'botvanguard' ),
 			'role' => __( 'Role changed', 'botvanguard' ), 'password_reset' => __( 'Password reset', 'botvanguard' ), 'email_changed' => __( 'Email changed', 'botvanguard' ),
 			'plugin_on' => __( 'Plugin activated', 'botvanguard' ), 'plugin_off' => __( 'Plugin deactivated', 'botvanguard' ), 'plugin_deleted' => __( 'Plugin deleted', 'botvanguard' ),
 			'plugin_install' => __( 'Plugin installed', 'botvanguard' ), 'plugin_update' => __( 'Plugin updated', 'botvanguard' ), 'theme_install' => __( 'Theme installed', 'botvanguard' ), 'theme_update' => __( 'Theme updated', 'botvanguard' ),

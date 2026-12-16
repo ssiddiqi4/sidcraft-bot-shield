@@ -17,6 +17,7 @@ class Botvanguard_Admin {
 		add_action( 'admin_post_sidcraft_botshield_csv', array( __CLASS__, 'csv' ) );
 		add_action( 'admin_post_sidcraft_botshield_clear', array( __CLASS__, 'clear' ) );
 		add_action( 'admin_post_sidcraft_botshield_lists', array( __CLASS__, 'lists_now' ) );
+		add_action( 'admin_post_sidcraft_botshield_recovery', array( __CLASS__, 'recovery_create' ) );
 		add_action( 'admin_post_sidcraft_botshield_geodb', array( __CLASS__, 'geodb' ) );
 		add_action( 'update_option_' . Botvanguard_Settings::OPTION, array( __CLASS__, 'saved' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
@@ -143,7 +144,10 @@ class Botvanguard_Admin {
 		echo '<tr><th><label for="sbs-ca">' . esc_html__( 'Your own lists', 'botvanguard' ) . '</label></th><td>';
 		echo '<p><strong>' . esc_html__( 'Also allow (names, one per line)', 'botvanguard' ) . '</strong><br><textarea id="sbs-ca" name="' . esc_attr( $O ) . '[custom_allow]" rows="3" cols="50">' . esc_textarea( $s['custom_allow'] ) . '</textarea></p>';
 		echo '<p><strong>' . esc_html__( 'Also block (names, one per line; wins over the allow lists)', 'botvanguard' ) . '</strong><br><textarea name="' . esc_attr( $O ) . '[custom_block]" rows="3" cols="50">' . esc_textarea( $s['custom_block'] ) . '</textarea></p>';
-		echo '<tr><th>' . esc_html__( 'Lock-out protection', 'botvanguard' ) . '</th><td><label><input type="checkbox" name="' . esc_attr( $O ) . '[remember_admin]" value="1" ' . checked( ! empty( $s['remember_admin'] ), true, false ) . '> ' . esc_html__( 'Never block an address that an administrator logged in from during the last 7 days (stops you locking yourself out)', 'botvanguard' ) . '</label></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Lock-out protection', 'botvanguard' ) . '</th><td><label><input type="checkbox" name="' . esc_attr( $O ) . '[remember_admin]" value="1" ' . checked( ! empty( $s['remember_admin'] ), true, false ) . '> ' . esc_html__( 'Never block an address that an administrator logged in from during the last 7 days, or a browser an administrator logged in from during the last 30 days, even when the internet provider changes the address (stops you locking yourself out)', 'botvanguard' ) . '</label>';
+		echo '<br><label><input type="checkbox" name="' . esc_attr( $O ) . '[show_reason]" value="1" ' . checked( ! empty( $s['show_reason'] ), true, false ) . '> ' . esc_html__( 'Name the rule that caught a visitor on the Access denied page (so you can see why you were blocked)', 'botvanguard' ) . '</label>';
+		self::recovery_box();
+		echo '</td></tr>';
 		echo '<tr><th>' . esc_html__( 'Data', 'botvanguard' ) . '</th><td><label><input type="checkbox" name="' . esc_attr( $O ) . '[keep_log]" value="1" ' . checked( ! empty( $s['keep_log'] ), true, false ) . '> ' . esc_html__( 'Keep a list of the last 500 blocked requests for 30 days (address, browser name, page) — see the Blocked log tab', 'botvanguard' ) . '</label><br><label><input type="checkbox" name="' . esc_attr( $O ) . '[remove_data]" value="1" ' . checked( ! empty( $s['remove_data'] ), true, false ) . '> ' . esc_html__( 'Delete all Sidcraft BotVanguard data when the plugin is deleted', 'botvanguard' ) . '</label></td></tr>';
 		echo '</tbody></table>'; submit_button(); echo '</form>';
 		// Lists + country database.
@@ -375,6 +379,31 @@ class Botvanguard_Admin {
 		foreach ( array( 'tor' => 'block_tor', 'vpn' => 'block_vpn', 'datacenter' => 'block_datacenter' ) as $k => $opt ) {
 			if ( ! empty( $s[ $opt ] ) && empty( $st['lists'][ $k ] ) ) { wp_schedule_single_event( time() + 5, Botvanguard_Lists::CRON ); break; }
 		}
+	}
+
+	/** Emergency recovery link: works while blocked, needs no email. Shown once. */
+	private static function recovery_box() {
+		$shown = get_transient( 'sidcraft_botshield_recovery_' . get_current_user_id() );
+		echo '<div style="margin-top:10px;padding:10px 12px;background:#f6f7f7;border-left:4px solid #2271b1"><strong>' . esc_html__( 'Emergency recovery link', 'botvanguard' ) . '</strong><br><span class="description">' . esc_html__( 'If you are ever blocked and the unlock email does not arrive, open this link from the blocked device and your address is unblocked for 7 days. Save it somewhere safe, like a password manager. Anyone with the link can unblock their address, so keep it private. A new link replaces the old one.', 'botvanguard' ) . '</span>';
+		if ( is_string( $shown ) && '' !== $shown ) {
+			delete_transient( 'sidcraft_botshield_recovery_' . get_current_user_id() );
+			echo '<p><input type="text" readonly class="large-text code" value="' . esc_attr( $shown ) . '" onfocus="this.select()"><br><strong style="color:#b32d2e">' . esc_html__( 'This is the only time the link is shown.', 'botvanguard' ) . '</strong></p>';
+		} else {
+			echo '<p>' . ( get_option( 'sidcraft_botshield_recovery' ) ? esc_html__( 'A recovery link exists. The link itself is not stored and cannot be shown again.', 'botvanguard' ) : esc_html__( 'No recovery link yet.', 'botvanguard' ) ) . '</p>';
+		}
+		$last = get_option( 'sidcraft_botshield_mail_last' );
+		if ( is_array( $last ) && empty( $last['ok'] ) ) { echo '<p style="color:#b32d2e">' . esc_html__( 'The last email this plugin tried to send failed. Unlock emails will not arrive until email works (see the Login tab, Two-factor login, to send through SMTP).', 'botvanguard' ) . '</p>'; }
+		echo '<p><a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sidcraft_botshield_recovery' ), 'sidcraft_botshield_recovery' ) ) . '">' . esc_html__( 'Create a new recovery link', 'botvanguard' ) . '</a></p></div>';
+	}
+
+	public static function recovery_create() {
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'botvanguard' ), 403 ); }
+		check_admin_referer( 'sidcraft_botshield_recovery' );
+		$key = wp_generate_password( 32, false, false );
+		update_option( 'sidcraft_botshield_recovery', Botvanguard_Guard::recovery_hash( $key ), false );
+		set_transient( 'sidcraft_botshield_recovery_' . get_current_user_id(), add_query_arg( 'sbs_recover', $key, home_url( '/' ) ), 5 * MINUTE_IN_SECONDS );
+		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard&tab=settings' ) );
+		exit;
 	}
 
 	public static function lists_now() {

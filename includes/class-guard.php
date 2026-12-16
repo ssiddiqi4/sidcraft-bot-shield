@@ -16,9 +16,38 @@ class Botvanguard_Guard {
 	public static function remember_admin( $ip ) {
 		if ( '' !== $ip && Botvanguard_Settings::get( 'remember_admin' ) ) { set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); }
 	}
-	public static function is_admin_ip( $ip ) { return '' !== $ip && Botvanguard_Settings::get( 'remember_admin' ) && (bool) get_transient( 'sbs_adm_' . md5( $ip ) ); }
-	public static function remember_admin_login( $login, $user ) { if ( $user instanceof WP_User && user_can( $user, 'manage_options' ) ) { self::remember_admin( self::client_ip() ); } }
-	public static function remember_admin_visit() { if ( ! wp_doing_ajax() && current_user_can( 'manage_options' ) ) { $ip = self::client_ip(); if ( '' !== $ip && ! get_transient( 'sbs_adm_' . md5( $ip ) ) ) { self::remember_admin( $ip ); } } }
+	/** An address an administrator used recently, an administrator's signed cookie (works from any address), or an address unlocked with the recovery link. */
+	public static function is_admin_ip( $ip ) {
+		if ( '' !== $ip && get_transient( 'sbs_rec_' . md5( $ip ) ) ) { return true; }
+		if ( ! Botvanguard_Settings::get( 'remember_admin' ) ) { return false; }
+		return self::has_admin_cookie() || ( '' !== $ip && (bool) get_transient( 'sbs_adm_' . md5( $ip ) ) );
+	}
+
+	const COOKIE = 'sbs_adm';
+
+	private static function cookie_sign( $data ) { return hash_hmac( 'sha256', 'admcookie|' . $data, wp_salt( 'auth' ) ); }
+
+	/** Signed, HttpOnly cookie that says "an administrator was logged in here": a changed IP address (dynamic ISP) cannot lock them out. */
+	public static function set_admin_cookie( $user_id ) {
+		if ( headers_sent() ) { return; }
+		$exp = time() + 30 * DAY_IN_SECONDS; $user_id = (int) $user_id;
+		$val = $user_id . '|' . $exp . '|' . self::cookie_sign( $user_id . '|' . $exp );
+		$opts = array( 'expires' => $exp, 'path' => '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' );
+		if ( defined( 'COOKIE_DOMAIN' ) && COOKIE_DOMAIN ) { $opts['domain'] = COOKIE_DOMAIN; }
+		if ( PHP_VERSION_ID >= 70300 ) { setcookie( self::COOKIE, $val, $opts ); }
+		else { setcookie( self::COOKIE, $val, $exp, '/', isset( $opts['domain'] ) ? $opts['domain'] : '', is_ssl(), true ); }
+		$_COOKIE[ self::COOKIE ] = $val;
+	}
+
+	public static function has_admin_cookie() {
+		if ( empty( $_COOKIE[ self::COOKIE ] ) || ! is_string( $_COOKIE[ self::COOKIE ] ) ) { return false; }
+		$p = explode( '|', sanitize_text_field( wp_unslash( $_COOKIE[ self::COOKIE ] ) ) );
+		if ( 3 !== count( $p ) || (int) $p[1] < time() || ! hash_equals( self::cookie_sign( (int) $p[0] . '|' . (int) $p[1] ), (string) $p[2] ) ) { return false; }
+		$u = get_userdata( (int) $p[0] ); // a user who is no longer an administrator loses the exemption.
+		return $u instanceof WP_User && user_can( $u, 'manage_options' );
+	}
+	public static function remember_admin_login( $login, $user ) { if ( $user instanceof WP_User && user_can( $user, 'manage_options' ) ) { self::remember_admin( self::client_ip() ); if ( Botvanguard_Settings::get( 'remember_admin' ) ) { self::set_admin_cookie( $user->ID ); } } }
+	public static function remember_admin_visit() { if ( ! wp_doing_ajax() && current_user_can( 'manage_options' ) ) { $ip = self::client_ip(); if ( '' !== $ip && ! get_transient( 'sbs_adm_' . md5( $ip ) ) ) { self::remember_admin( $ip ); } if ( Botvanguard_Settings::get( 'remember_admin' ) && ! self::has_admin_cookie() ) { self::set_admin_cookie( get_current_user_id() ); } } }
 
 	/** The visitor's IP address. Proxy headers are only trusted when the owner chose so. */
 	public static function client_ip() {
@@ -166,7 +195,40 @@ class Botvanguard_Guard {
 			echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ip ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked.', 'botvanguard' ), $ip ) : __( 'This unlock link is not valid any more.', 'botvanguard' ) ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Go to the site', 'botvanguard' ) . '</a></p></body></html>';
 			exit;
 		}
+		if ( isset( $_GET['sbs_recover'] ) ) { self::recover_flow( sanitize_text_field( wp_unslash( $_GET['sbs_recover'] ) ) ); } // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the secret key is the proof.
 		if ( isset( $_POST['sbs_unlock_request'] ) ) { $ip = self::client_ip(); if ( '' !== $ip ) { Botvanguard_Notify::request_unlock( $ip ); } } // phpcs:ignore WordPress.Security.NonceVerification.Missing -- visitors have no nonce; the action only emails the owner.
+	}
+
+
+	/** The emergency recovery link the owner saved in the settings: unblocks this address without any email. */
+	private static function recover_flow( $key ) {
+		$ip = self::client_ip();
+		if ( '' !== $ip && Botvanguard_Counter::hit( 'recover|' . $ip, HOUR_IN_SECONDS ) > 10 ) { self::send_headers( 429, array( 'Content-Type: text/plain; charset=UTF-8' ) ); echo esc_html__( 'Too many tries. Please wait an hour.', 'botvanguard' ); exit; }
+		$hash = (string) get_option( 'sidcraft_botshield_recovery', '' );
+		$ok   = '' !== $hash && '' !== $ip && strlen( $key ) >= 20 && hash_equals( $hash, self::recovery_hash( $key ) );
+		if ( $ok ) {
+			Botvanguard_Bans::remove( $ip );
+			set_transient( 'sbs_rec_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS );
+			foreach ( array( 'nf|', 'sbs_lf_', 'sbs_fp_', 'wafn|', 'rate|', 'rc|', 'sbs_uu_', 'sbs_wu_', 'sbs_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); }
+			if ( class_exists( 'Botvanguard_Activity' ) ) { Botvanguard_Activity::log( 'recovery', $ip ); }
+		}
+		self::send_headers( $ok ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ok ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked for 7 days. You can log in now.', 'botvanguard' ), $ip ) : __( 'This recovery link is not valid.', 'botvanguard' ) ) . '</p><p><a href="' . esc_url( $ok ? wp_login_url() : home_url( '/' ) ) . '">' . esc_html( $ok ? __( 'Log in', 'botvanguard' ) : __( 'Go to the site', 'botvanguard' ) ) . '</a></p></body></html>';
+		exit;
+	}
+
+	public static function recovery_hash( $key ) { return hash_hmac( 'sha256', 'recovery|' . $key, wp_salt( 'auth' ) ); }
+
+	/** Short, human names for the block reasons shown on the Access denied page. */
+	public static function reason_label( $reason ) {
+		$map = array(
+			'tor' => __( 'Tor network rule', 'botvanguard' ), 'vpn' => __( 'VPN list rule', 'botvanguard' ), 'datacenter' => __( 'data-centre list rule', 'botvanguard' ),
+			'proxy_header' => __( 'proxy headers rule', 'botvanguard' ), 'vpn_api' => __( 'live VPN check (proxycheck.io)', 'botvanguard' ),
+			'geo_blocked' => __( 'country rule', 'botvanguard' ), 'geo_not_allowed' => __( 'country rule', 'botvanguard' ), 'geo_unknown' => __( 'country rule', 'botvanguard' ),
+			'ip_blocked' => __( 'blocked address list', 'botvanguard' ), 'banned' => __( 'temporary ban', 'botvanguard' ), 'trap' => __( 'trap page', 'botvanguard' ),
+			'scanner_path' => __( 'scanner path', 'botvanguard' ), 'empty_ua' => __( 'empty browser name', 'botvanguard' ), 'custom_block' => __( 'your own block list', 'botvanguard' ),
+		);
+		return isset( $map[ $reason ] ) ? $map[ $reason ] : ( 0 === strpos( $reason, 'bad_bot_' ) ? __( 'unwanted bot rule', 'botvanguard' ) : $reason );
 	}
 
 	/**
@@ -189,7 +251,7 @@ class Botvanguard_Guard {
 		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Access denied', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;max-width:520px;margin:12vh auto;padding:0 16px;color:#1d2327"><h1 style="font-size:22px">' . esc_html__( 'Access denied', 'botvanguard' ) . '</h1><p>' . ( '' !== $custom ? nl2br( esc_html( $custom ) ) : esc_html( 'banned' === $reason ? __( 'Your address has been blocked because it sent too many suspicious requests.', 'botvanguard' ) : __( 'Your request was stopped by the security rules of this site.', 'botvanguard' ) ) ) . '</p>';
 		if ( $sent ) { echo '<p style="background:#edfaef;border-left:4px solid #00a32a;padding:8px 12px">' . esc_html__( 'If you are the owner of this site, an unlock link was emailed to the site administrator.', 'botvanguard' ) . '</p>'; }
 		else { echo '<p>' . esc_html__( 'If you are the owner of this site and blocked yourself, you can ask for an unlock link by email.', 'botvanguard' ) . '</p><form method="post"><input type="hidden" name="sbs_unlock_request" value="1"><button style="font:inherit;padding:8px 14px;cursor:pointer">' . esc_html__( 'Email me an unlock link', 'botvanguard' ) . '</button></form>'; }
-		echo '<p style="color:#646970;font-size:13px">' . esc_html( $ip ) . ( defined( 'SIDCRAFT_BOTSHIELD_DEBUG' ) && SIDCRAFT_BOTSHIELD_DEBUG ? ' &middot; ' . esc_html( $reason ) : '' ) . '</p></body></html>';
+		echo '<p style="color:#646970;font-size:13px">' . esc_html( $ip ) . ( ( Botvanguard_Settings::get( 'show_reason' ) || ( defined( 'SIDCRAFT_BOTSHIELD_DEBUG' ) && SIDCRAFT_BOTSHIELD_DEBUG ) ) ? ' &middot; ' . esc_html( self::reason_label( (string) $reason ) ) : '' ) . '</p></body></html>';
 		exit;
 	}
 

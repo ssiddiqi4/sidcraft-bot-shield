@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.5
+Stable tag: 1.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -255,6 +255,12 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.13.0 =
+* New: **an administrator can no longer be locked out by a changing IP address.** When an administrator logs in (or opens the dashboard), a signed, HttpOnly cookie is set for 30 days; a browser that carries it is never blocked by a firewall, country, VPN, proxy or Tor rule, from any address. It stops working if the user stops being an administrator. Covered by the existing "Lock-out protection" setting.
+* New: **emergency recovery link.** Settings > Lock-out protection can create a private link (shown once, stored only as a hash). Opening it from a blocked device unblocks that address for 7 days. It needs no email, so it works when the site cannot send mail. Ten wrong tries per hour per address are allowed.
+* New: the Access denied page now names the rule that caught the visitor (for example "live VPN check", "country rule"), so an owner who is blocked can see why. Can be turned off under Lock-out protection.
+* New: a warning next to the recovery link when the last email the plugin tried to send failed.
 
 = 1.12.5 =
 * Fix: the CAPTCHA on VidCellar's front-end login form was shown but not checked. It is now verified like the WordPress login.

@@ -588,8 +588,13 @@ class Botvanguard_Scanner {
 		$r = wp_safe_remote_get( $url, array( 'timeout' => 30, 'limit_response_size' => 20 * MB_IN_BYTES ) );
 		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return __( 'Could not download the official file.', 'botvanguard' ); }
 		$body = wp_remote_retrieve_body( $r );
-		$root = realpath( ABSPATH ); $target = $root . '/' . $rel; $dir = realpath( dirname( $target ) );
-		if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'botvanguard' ); }
+		$root = realpath( ABSPATH ); $target = $root . '/' . $rel;
+		if ( false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) ) { return __( 'Invalid path.', 'botvanguard' ); }
+		// A missing file can sit in a folder that is missing too: find the nearest folder that exists, it must be inside the site.
+		$anc = dirname( $target ); while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc && strlen( $anc ) > strlen( $root ) ) { $anc = dirname( $anc ); }
+		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return __( 'Invalid path.', 'botvanguard' ); }
+		if ( ! is_dir( dirname( $target ) ) && ! wp_mkdir_p( dirname( $target ) ) ) { return __( 'The missing folder could not be created (permissions).', 'botvanguard' ); }
+		$dir = realpath( dirname( $target ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'botvanguard' ); }
 		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
 		if ( ! $wp_filesystem || ! $wp_filesystem->put_contents( $dir . '/' . basename( $target ), $body, FS_CHMOD_FILE ) ) { return __( 'The file could not be written (permissions).', 'botvanguard' ); }
 		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( $rel, (string) md5( $body ) ); return '';

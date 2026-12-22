@@ -47,9 +47,11 @@ class Botvanguard_Baseline {
 		$rel = ltrim( str_replace( '\\', '/', (string) $rel ), '/' );
 		if ( '' === $rel || false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) || 'wp-config.php' === basename( $rel ) ) { return ''; }
 		if ( ! self::eligible( $rel ) && ! Botvanguard_Scanner::is_core_path( $rel ) ) { return ''; }
-		$root = realpath( ABSPATH ); $dir = realpath( dirname( $root . '/' . $rel ) );
-		if ( ! $root || ! $dir || ( $dir !== $root && 0 !== strpos( $dir, $root . DIRECTORY_SEPARATOR ) ) ) { return ''; }
-		return $dir . '/' . basename( $rel );
+		$root = realpath( ABSPATH ); if ( ! $root ) { return ''; }
+		$full = $root . '/' . $rel; $anc = dirname( $full ); // the folder may be missing too: the nearest folder that exists must be inside the site.
+		while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc && strlen( $anc ) > strlen( $root ) ) { $anc = dirname( $anc ); }
+		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return ''; }
+		return $real . substr( dirname( $full ), strlen( $anc ) ) . '/' . basename( $rel );
 	}
 
 	// ============================================================ copies
@@ -191,6 +193,7 @@ class Botvanguard_Baseline {
 
 	private static function write( $abs, $code ) {
 		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
+		if ( ! is_dir( dirname( $abs ) ) && ! wp_mkdir_p( dirname( $abs ) ) ) { return false; }
 		return $wp_filesystem && $wp_filesystem->put_contents( $abs, $code, FS_CHMOD_FILE );
 	}
 

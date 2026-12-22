@@ -101,7 +101,7 @@ class Botvanguard_Activity {
 	private static function mail( $subject, $msg ) {
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		$ip   = Botvanguard_Guard::client_ip();
-		Botvanguard_Mailer::send( self::alert_to(), '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( "Address: %1\$s\nSite: %2\$s", 'botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
+		Botvanguard_Alert::send( '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( "Address: %1\$s\nSite: %2\$s", 'botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
 	}
 
 	/** An administrator signed in from a country they have not used before. The first sign-in only records the country. */
@@ -125,7 +125,7 @@ class Botvanguard_Activity {
 			'plugin_on' => __( 'Plugin activated', 'botvanguard' ), 'plugin_off' => __( 'Plugin deactivated', 'botvanguard' ), 'plugin_deleted' => __( 'Plugin deleted', 'botvanguard' ),
 			'plugin_install' => __( 'Plugin installed', 'botvanguard' ), 'plugin_update' => __( 'Plugin updated', 'botvanguard' ), 'theme_install' => __( 'Theme installed', 'botvanguard' ), 'theme_update' => __( 'Theme updated', 'botvanguard' ),
 			'theme_switch' => __( 'Theme switched', 'botvanguard' ), 'core_update' => __( 'WordPress updated', 'botvanguard' ), 'file_edit' => __( 'File edited', 'botvanguard' ), 'setting' => __( 'Site setting changed', 'botvanguard' ),
-			'app_password' => __( 'Application password created', 'botvanguard' ), 'new_country' => __( 'New country', 'botvanguard' ),
+			'app_password' => __( 'Application password created', 'botvanguard' ), 'new_country' => __( 'New country', 'botvanguard' ), 'file_repair' => __( 'File repaired', 'botvanguard' ), 'reinfection' => __( 'File changed again after clean-up', 'botvanguard' ), 'holiday' => __( 'Holiday mode', 'botvanguard' ), 'cloak' => __( 'Cloaking check', 'botvanguard' ),
 		);
 	}
 

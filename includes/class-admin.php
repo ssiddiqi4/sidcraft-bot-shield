@@ -26,11 +26,11 @@ class Botvanguard_Admin {
 
 	public static function links( $l ) { array_unshift( $l, '<a href="' . esc_url( admin_url( 'admin.php?page=botvanguard-settings' ) ) . '">' . esc_html__( 'Settings', 'botvanguard' ) . '</a>', '<a href="' . esc_url( admin_url( 'admin.php?page=botvanguard' ) ) . '">' . esc_html__( 'Dashboard', 'botvanguard' ) . '</a>' ); return $l; }
 
-	const TABS = array( 'dashboard', 'settings', 'firewall', 'ddos', 'login', 'hardening', 'scan', 'activity', 'log' );
+	const TABS = array( 'dashboard', 'settings', 'firewall', 'ddos', 'login', 'hardening', 'scan', 'activity', 'response', 'log' );
 
 	/** Own menu in the WordPress dashboard, with one entry per screen. */
 	public static function menu() {
-		$labels = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
+		$labels = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'response' => __( 'Response', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
 		add_menu_page( 'Sidcraft BotVanguard', 'Sidcraft BotVanguard', 'manage_options', 'botvanguard', array( __CLASS__, 'page' ), 'dashicons-shield', 81 );
 		foreach ( $labels as $tab => $label ) {
 			add_submenu_page( 'botvanguard', 'Sidcraft BotVanguard: ' . $label, $label, 'manage_options', 'dashboard' === $tab ? 'botvanguard' : 'botvanguard-' . $tab, array( __CLASS__, 'page' ) );
@@ -72,7 +72,7 @@ class Botvanguard_Admin {
 		$base = admin_url( 'admin.php?page=botvanguard' );
 		echo '<div class="wrap"><h1>Sidcraft BotVanguard</h1>';
 		if ( 'dashboard' === $tab ) { self::cards(); }
-		$tabs = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
+		$tabs = array( 'dashboard' => __( 'Dashboard', 'botvanguard' ), 'settings' => __( 'Bots', 'botvanguard' ), 'firewall' => __( 'Firewall', 'botvanguard' ), 'ddos' => __( 'DDoS', 'botvanguard' ), 'login' => __( 'Login', 'botvanguard' ), 'hardening' => __( 'Hardening', 'botvanguard' ), 'scan' => __( 'Scan', 'botvanguard' ), 'activity' => __( 'Activity', 'botvanguard' ), 'response' => __( 'Response', 'botvanguard' ), 'log' => __( 'Blocked log', 'botvanguard' ) );
 		echo '<h2 class="nav-tab-wrapper">';
 		foreach ( $tabs as $tk => $tl ) { echo '<a class="nav-tab ' . ( $tk === $tab ? 'nav-tab-active' : '' ) . '" href="' . esc_url( 'dashboard' === $tk ? $base : $base . '-' . $tk ) . '">' . esc_html( $tl ) . '</a>'; }
 		echo '</h2>';
@@ -83,6 +83,7 @@ class Botvanguard_Admin {
 		if ( 'scan' === $tab ) { Botvanguard_SecureAdmin::scan_tab( $base ); echo '</div>'; return; }
 		if ( 'hardening' === $tab ) { Botvanguard_HardAdmin::hardening_tab(); echo '</div>'; return; }
 		if ( 'activity' === $tab ) { Botvanguard_HardAdmin::activity_tab( $base ); echo '</div>'; return; }
+		if ( 'response' === $tab ) { Botvanguard_Incident::tab( $base ); echo '</div>'; return; }
 		if ( 'log' === $tab ) { self::log_tab( $base ); echo '</div>'; return; }
 		echo '<p>' . esc_html__( 'Lets search engines and AI assistants in, and keeps scrapers, scripts, scanners and fake bots out. Visitors who look like normal browsers are never blocked, and neither are logged-in users.', 'botvanguard' ) . '</p>';
 		echo '<form method="post" action="options.php">'; settings_fields( 'sidcraft_botshield_group' );
@@ -288,6 +289,7 @@ class Botvanguard_Admin {
 
 	/** The overview screen: what is switched on, and the latest blocks. */
 	private static function dashboard_tab( $base ) {
+		Botvanguard_Readiness::dashboard( $base );
 		$bots = Botvanguard_Settings::all(); $fw = Botvanguard_FwSettings::all(); $lg = Botvanguard_LoginSettings::all();
 		$mode = Botvanguard_FwSettings::effective_mode(); $scan = Botvanguard_Scanner::state();
 		$on  = '<span style="color:#00a32a">●</span> '; $off = '<span style="color:#b32d2e">●</span> '; $mid = '<span style="color:#dba617">●</span> ';

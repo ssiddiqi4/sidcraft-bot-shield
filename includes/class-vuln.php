@@ -76,8 +76,7 @@ class Botvanguard_Vuln {
 		$keys = array_keys( self::inventory() ); foreach ( array_keys( $data ) as $k ) { if ( ! in_array( $k, $keys, true ) ) { unset( $data[ $k ] ); } }
 		update_option( self::DATA, $data, false );
 		if ( $new_ids && ! $force ) {
-			$e = (string) Botvanguard_Hardening::get( 'alert_email' ); $e = is_email( $e ) ? $e : (string) get_option( 'admin_email' );
-			Botvanguard_Mailer::send( $e, '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Known vulnerabilities found', 'botvanguard' ), implode( "\n", array_slice( $new_ids, 0, 30 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
+			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Known vulnerabilities found', 'botvanguard' ), implode( "\n", array_slice( $new_ids, 0, 30 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
 		}
 		return $made;
 	}

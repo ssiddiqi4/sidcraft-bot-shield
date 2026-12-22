@@ -91,7 +91,7 @@ class Botvanguard_Integrity {
 	private static function finish( $found, $base ) {
 		$old = (array) ( $base['files'] ?? array() ); $now = time();
 		if ( ! $old ) { // first run: this is the starting point.
-			self::write( 'integrity-base.json', array( 'built' => $now, 'files' => $found ) );
+			self::write( 'integrity-base.json', array( 'built' => $now, 'files' => $found ) ); Botvanguard_Baseline::schedule();
 			update_option( self::RESULT, array( 'time' => $now, 'first' => true, 'total' => count( $found ), 'new' => array(), 'changed' => array(), 'deleted' => array(), 'updated' => 0 ), false );
 			return;
 		}
@@ -106,14 +106,14 @@ class Botvanguard_Integrity {
 		}
 		$res = array( 'time' => $now, 'first' => false, 'total' => count( $found ), 'new' => array_slice( $new, 0, 300 ), 'changed' => array_slice( $chg, 0, 300 ), 'deleted' => array_slice( $del, 0, 300 ), 'n' => array( count( $new ), count( $chg ), count( $del ) ), 'updated' => $expected );
 		self::write( 'integrity-base.json', array( 'built' => (int) ( $base['built'] ?? $now ), 'files' => self::merge_pending( $found, $old, $new, $chg, $del ) ) );
-		update_option( self::RESULT, $res, false );
+		update_option( self::RESULT, $res, false ); Botvanguard_Baseline::schedule();
 		if ( ( $new || $chg || $del ) && Botvanguard_Hardening::get( 'int_alert' ) ) {
 			$prev = (string) get_option( 'botvanguard_integrity_sent', '' ); $sig = md5( implode( '|', array_merge( $new, $chg, $del ) ) );
 			if ( $sig !== $prev ) {
 				update_option( 'botvanguard_integrity_sent', $sig, false );
 				$e = (string) Botvanguard_Hardening::get( 'alert_email' ); $e = is_email( $e ) ? $e : (string) get_option( 'admin_email' );
 				$list = array_slice( array_merge( array_map( function ( $r ) { return 'NEW      ' . $r; }, $new ), array_map( function ( $r ) { return 'CHANGED  ' . $r; }, $chg ), array_map( function ( $r ) { return 'DELETED  ' . $r; }, $del ) ), 0, 40 );
-				Botvanguard_Mailer::send( $e, '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Code files changed on your site', 'botvanguard' ), sprintf( /* translators: 1: new 2: changed 3: deleted */ __( "%1\$d new, %2\$d changed and %3\$d deleted code files since the last check, and no WordPress update explains them.\n\n", 'botvanguard' ), count( $new ), count( $chg ), count( $del ) ) . implode( "\n", $list ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
+				Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Code files changed on your site', 'botvanguard' ), sprintf( /* translators: 1: new 2: changed 3: deleted */ __( "%1\$d new, %2\$d changed and %3\$d deleted code files since the last check, and no WordPress update explains them.\n\n", 'botvanguard' ), count( $new ), count( $chg ), count( $del ) ) . implode( "\n", $list ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
 			}
 		}
 	}
@@ -131,6 +131,9 @@ class Botvanguard_Integrity {
 		wp_delete_file( self::file( 'integrity-base.json' ) );
 		self::start();
 	}
+
+	/** The fingerprints of the starting point: rel => array( size, mtime, md5 ). */
+	public static function baseline_files() { $b = self::read( 'integrity-base.json', array() ); return (array) ( $b['files'] ?? array() ); }
 
 	public static function result() { $r = get_option( self::RESULT, array() ); return is_array( $r ) ? $r : array(); }
 	public static function running() { return is_file( self::file( 'integrity-state.json' ) ); }

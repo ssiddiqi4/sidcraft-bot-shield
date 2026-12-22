@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.13.0
+Stable tag: 1.14.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -115,6 +115,16 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Scan types** (quick, standard, high sensitivity, custom), file size and time limits, excluded paths, daily or weekly schedule, email alerts.
 * **Works on any host:** the scan runs in short steps and continues in the background. For each result you can view the file, repair it, delete it, ignore it or mark it as fixed.
 * Files that match WordPress.org are trusted and skipped by the malware check, which keeps false alarms low.
+
+**Response: for a site that may be hacked (new in 1.14)**
+* **Line-by-line repair.** The file watch keeps a compressed clean copy of every plugin, theme and mu-plugin code file. When one changes, "Show changes" lists exactly which lines were added, marks the blocks that look malicious, and can remove only those blocks (your own edits stay) or put the whole clean copy back. The file before the repair is kept, so it can be undone, and a result that is not valid PHP is refused. For files from WordPress.org with no saved copy, the official file is used. A copy saved when a file was already infected is not clean; the screen says where the comparison comes from.
+* **Cloaking check.** Once a day (or on demand) your home page and a few posts and pages are opened as a normal browser, a visitor from Google, a phone visitor from Google, Googlebot and an AI crawler. Redirects, links, frames and scripts that only some visitors get, hidden links, a different title and big text differences are listed and emailed.
+* **Where did they come from?** From the flagged files, their dates, the plugin or theme they sit in (and its known vulnerabilities and updates), the activity log around the first bad file and weak spots such as no two-factor login, a probable way in is listed. It is a list of likely causes, not proof.
+* **After the clean-up.** A checklist (update, administrators, passwords, log everyone out, delete application passwords, change the secret keys, ask your host) and a ready-to-send note for your host.
+* **30-day reinfection watch.** Cleaned files and the files attackers rewrite to come back (index.php, .htaccess, wp-config.php, the theme's functions.php, mu-plugins) are compared every five minutes. A file that changes again is put back and you are alerted. If it is put back three times in a day, something outside WordPress is rewriting it, and you are told to call your host.
+* **Security readiness** on the Dashboard shows what is switched off, and **Holiday mode** turns on blocking, the enforcing firewall, the file watch, clean copies, the cloaking check, a daily scan and instant alerts for a busy period, then puts every setting back.
+* **Alert channels.** Every alert can also go to a second address and to a Slack, Discord or Teams web address.
+* **What it cannot do:** malware that lives only in server memory or outside your site folder cannot be seen or stopped by a plugin. The watch detects the signs (a file rewritten right after each restore) and tells you to ask your host.
 
 **Safe by design**
 * **Monitor mode first.** After installing, nothing is blocked. The plugin only lists what it would block, so you can check the list before you switch to blocking.
@@ -234,7 +244,9 @@ By default this plugin contacts no external service about your visitors.
 * **Pwned Passwords (only if you turn on "Block passwords that appeared in data breaches"):** the first 5 characters of the SHA-1 hash of a password are sent to https://api.pwnedpasswords.com/range/ when an administrator logs in or a password is set. The password itself never leaves your site. Terms: https://haveibeenpwned.com/API/v3
 * **Twilio (only if you turn on text-message codes and enter your Twilio details):** the user's phone number and the code are sent to https://api.twilio.com to deliver the text message. Privacy: https://www.twilio.com/legal/privacy
 * **Passkeys** are handled by the visitor's browser and device. Nothing is sent to a third party.
-* **Your own site:** the scan sends requests to your own website address to check whether backup or log files can be downloaded.
+* **Your own site:** the scan sends requests to your own website address to check whether backup or log files can be downloaded. The cloaking check (if you turn it on or run it) opens your own pages with different browser names and a Google referrer; nothing leaves your server except the requests to your own address.
+* **WordPress.org (Show changes and repair):** to compare or repair a plugin, theme or core file with no saved clean copy, the file is downloaded from core.svn.wordpress.org, plugins.svn.wordpress.org or themes.svn.wordpress.org. Only the file path and version are in the request.
+* **Alert web address (only if you enter one):** the text of each security alert is posted to the https address you chose (for example a Slack, Discord or Teams incoming webhook).
 
 Downloaded lists and the uploaded database are stored in wp-content/uploads/sidcraft-bot-shield/ (protected from direct access).
 * **CAPTCHA (only if you turn it on):** the visitor's browser loads the provider's script and the answer is checked with the provider you choose: Cloudflare Turnstile (challenges.cloudflare.com, [privacy](https://www.cloudflare.com/privacypolicy/)), hCaptcha (hcaptcha.com, [privacy](https://www.hcaptcha.com/privacy)) or Google reCAPTCHA (google.com/recaptcha, [privacy](https://policies.google.com/privacy)). The visitor's address and the CAPTCHA answer are sent when a login, registration, password reset or comment form is submitted.
@@ -255,6 +267,17 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.0 =
+* New: **Response screen** (new tab) for a site that may be hacked, with the pieces below.
+* New: **line-by-line view and repair.** The file watch keeps a compressed clean copy of plugin, theme and mu-plugin code files (turn off with "Keep a compressed clean copy"). "Show changes" lists the added lines and marks blocks that look malicious. "Remove only the suspicious blocks" keeps your own edits; "Restore the whole clean copy" replaces the file. The earlier version is kept for undo, and a result that is not valid PHP is refused. Files from WordPress.org compare with the official file when there is no saved copy. "Show changes" is also on scan results.
+* New: **cloaking check.** Opens your pages as a normal browser, a visitor from Google, a phone visitor, Googlebot and an AI crawler and lists differences (redirects, outside links, frames, scripts, hidden links, titles, text size). Daily or on demand, with an email alert.
+* New: **where did they come from?** A ranked list of probable ways in, from the flagged files, their dates, the plugin or theme they sit in, known vulnerabilities, available updates, the activity log around the first bad file and weak spots.
+* New: **after the clean-up checklist** (update, administrators, passwords, log everyone out, delete application passwords, secret keys, ask your host) and a note to send to your host. One-click: log everyone out, delete all application passwords.
+* New: **30-day reinfection watch.** Starts by itself after a repair or quarantine. Cleaned files, index.php, .htaccess, wp-config.php, the theme's functions.php and mu-plugins are checked every five minutes; a file that changes again is put back and you are alerted. Three restores in a day mean something outside WordPress rewrites the file: the screen says to ask your host.
+* New: **Security readiness** card on the Dashboard and **Holiday mode** (one switch for blocking, the enforcing firewall, file watch, clean copies, cloaking check, daily scan and instant alerts; "Turn off" puts back what it changed; optional automatic end date).
+* New: **alert channels.** A second address and a web address (Slack, Discord, Teams) for every alert, with a test button.
+* Note: memory-resident malware and anything outside the site folder cannot be seen from a plugin. The secret keys are not rotated by a button on purpose: authenticator-app keys and passkeys depend on them.
 
 = 1.13.0 =
 * New: **an administrator can no longer be locked out by a changing IP address.** When an administrator logs in (or opens the dashboard), a signed, HttpOnly cookie is set for 30 days; a browser that carries it is never blocked by a firewall, country, VPN, proxy or Tor rule, from any address. It stops working if the user stops being an administrator. Covered by the existing "Lock-out protection" setting.

@@ -93,7 +93,13 @@ class Botvanguard_HardAdmin {
 			echo wp_kses( $chk( 'alert_admin', __( 'Email me when an administrator is created, someone becomes one, or a file is edited in the dashboard', 'botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'alert_country', __( 'Email me when an administrator signs in from a country not seen before', 'botvanguard' ) ), $kses );
 			echo '<p>' . esc_html__( 'Send these emails to', 'botvanguard' ) . ' <input type="email" class="regular-text" name="' . $n . '[alert_email]" value="' . esc_attr( $s['alert_email'] ) . '" placeholder="' . esc_attr( get_option( 'admin_email' ) ) . '"></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<p>' . esc_html__( 'and also to', 'botvanguard' ) . ' <input type="email" class="regular-text" name="' . $n . '[alert_email2]" value="' . esc_attr( $s['alert_email2'] ) . '" placeholder="' . esc_attr__( 'a second address (optional)', 'botvanguard' ) . '"></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo '<p>' . esc_html__( 'and post every alert to this web address (Slack, Discord, Teams)', 'botvanguard' ) . ' <input type="url" class="large-text code" name="' . $n . '[alert_webhook]" value="' . esc_attr( $s['alert_webhook'] ) . '" placeholder="https://hooks.slack.com/services/..."></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo wp_kses( $chk( 'int_on', __( 'Watch code files for changes (plugins, themes, WordPress folders, uploads) once a day', 'botvanguard' ) ), $kses );
+			echo wp_kses( $chk( 'base_on', __( 'Keep a compressed clean copy of watched plugin and theme code files, so a changed file can be compared and repaired line by line', 'botvanguard' ) ), $kses );
+			echo wp_kses( $chk( 'cloak_on', __( 'Once a day, open your pages as a browser, Googlebot, a phone and a visitor from Google and compare them (finds cloaked spam and redirects)', 'botvanguard' ) ), $kses );
+			echo wp_kses( $chk( 'cloak_alert', __( 'Email me when the cloaking check finds a difference', 'botvanguard' ) ), $kses );
+			echo wp_kses( $chk( 'reinf_restore', __( 'After a clean-up, put a repaired file back by itself when it changes again', 'botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'int_alert', __( 'Email me when files changed and no WordPress update explains it', 'botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'vuln_on', __( 'Look up known vulnerabilities in WordPress, plugins and themes (WPScan)', 'botvanguard' ) ), $kses );
 			echo '<p>' . esc_html__( 'WPScan API token', 'botvanguard' ) . ' <input type="password" autocomplete="new-password" class="regular-text code" name="' . $n . '[vuln_key]" value="" placeholder="' . esc_attr( '' !== $s['vuln_key'] ? __( 'saved (leave blank to keep)', 'botvanguard' ) : '' ) . '"> <label><input type="checkbox" name="' . $n . '[vuln_key_clear]" value="1"> ' . esc_html__( 'remove', 'botvanguard' ) . '</label><br><span class="description">' . esc_html__( 'A free token (wpscan.com/api) allows about 25 lookups a day; the plugin uses at most 20 and remembers answers for a week. Plugin names and versions are sent to wpscan.com.', 'botvanguard' ) . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -145,7 +151,7 @@ class Botvanguard_HardAdmin {
 				else {
 					foreach ( array( 'new' => __( 'New', 'botvanguard' ), 'changed' => __( 'Changed', 'botvanguard' ), 'deleted' => __( 'Deleted', 'botvanguard' ) ) as $k => $l ) {
 						if ( empty( $r[ $k ] ) ) { continue; }
-						echo '<p><strong>' . esc_html( $l ) . ' (' . count( $r[ $k ] ) . ')</strong></p><div style="max-height:200px;overflow:auto;background:#f6f7f7;padding:6px 10px;font:12px/1.6 monospace">' . implode( '<br>', array_map( 'esc_html', $r[ $k ] ) ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every line escaped above.
+						echo '<p><strong>' . esc_html( $l ) . ' (' . count( $r[ $k ] ) . ')</strong></p><div style="max-height:200px;overflow:auto;background:#f6f7f7;padding:6px 10px;font:12px/1.6 monospace">' . implode( '<br>', array_map( function ( $f ) { return '<a href="' . esc_url( add_query_arg( 'bv_diff', rawurlencode( $f ), admin_url( 'admin.php?page=botvanguard-response' ) ) ) . '">' . esc_html( $f ) . '</a>'; }, $r[ $k ] ) ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every line escaped above.
 					}
 				}
 			}

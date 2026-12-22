@@ -111,6 +111,7 @@ class Botvanguard_Guard {
 		$trusted = Botvanguard_Settings::lines( 'ip_allow' );
 		if ( apply_filters( 'sidcraft_botshield_trust_loopback', true ) ) { $trusted = array_merge( $trusted, array( '127.0.0.1', '::1' ) ); if ( ! empty( $_SERVER['SERVER_ADDR'] ) ) { $trusted[] = sanitize_text_field( wp_unslash( $_SERVER['SERVER_ADDR'] ) ); } }
 		if ( '' !== $ip && self::ip_in_list( $ip, $trusted ) ) { return $ok; }
+		if ( class_exists( 'Botvanguard_Cloak', false ) && Botvanguard_Cloak::is_self() ) { return $ok; } // the cloaking check of this plugin.
 		// 1b. An address an administrator logged in from recently.
 		if ( self::is_admin_ip( $ip ) ) { return $ok; }
 		// 2. People who are logged in.

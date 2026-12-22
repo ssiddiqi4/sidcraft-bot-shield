@@ -39,6 +39,12 @@ class Botvanguard_Hardening {
 			'alert_admin'    => 1,           // email when an administrator is created or a user becomes one.
 			'alert_country'  => 1,           // email when an administrator signs in from a country not seen before.
 			'alert_email'    => '',
+			'alert_email2'   => '',          // a second address that gets every alert.
+			'alert_webhook'  => '',          // https address that receives every alert as a JSON post (Slack, Discord, Teams ...).
+			'cloak_on'       => 0,           // fetch pages as a browser, Googlebot, a phone and a visitor from Google, and compare them (daily).
+			'cloak_alert'    => 1,
+			'base_on'        => 1,           // keep a compressed clean copy of watched plugin and theme code files.
+			'reinf_restore'  => 1,           // after a clean-up: put a file back by itself when it changes again.
 			'int_on'         => 0,           // watch plugin, theme and core files for changes.
 			'int_alert'      => 1,
 			'vuln_on'        => 0,           // look up known vulnerabilities (WPScan).
@@ -65,7 +71,7 @@ class Botvanguard_Hardening {
 		$ip_ok = function ( $l ) { return (bool) Botvanguard_Ranges::parse( $l ); };
 		$o['proxy_trusted'] = self::lines( $in['proxy_trusted'] ?? '', $ip_ok );
 		$o['learn_days']    = max( 0, min( 30, (int) ( $in['learn_days'] ?? 7 ) ) );
-		foreach ( array( 'learn_critical', 'hdr_nosniff', 'hdr_hsts', 'hdr_hsts_sub', 'hdr_csp_report', 'no_file_edit', 'pk_login', 'captcha_open', 'activity_on', 'alert_admin', 'alert_country', 'int_on', 'int_alert', 'vuln_on' ) as $k ) { $o[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+		foreach ( array( 'learn_critical', 'hdr_nosniff', 'hdr_hsts', 'hdr_hsts_sub', 'hdr_csp_report', 'no_file_edit', 'pk_login', 'captcha_open', 'activity_on', 'alert_admin', 'alert_country', 'int_on', 'int_alert', 'vuln_on', 'cloak_on', 'cloak_alert', 'base_on', 'reinf_restore' ) as $k ) { $o[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 		$xf = $in['hdr_xfo'] ?? 'off'; $o['hdr_xfo'] = in_array( $xf, array( 'off', 'SAMEORIGIN', 'DENY' ), true ) ? $xf : 'off';
 		$rp = (string) ( $in['hdr_referrer'] ?? '' ); $o['hdr_referrer'] = in_array( $rp, array( 'off', 'no-referrer', 'same-origin', 'strict-origin', 'strict-origin-when-cross-origin', 'origin-when-cross-origin' ), true ) ? $rp : 'strict-origin-when-cross-origin';
 		$o['hdr_hsts_days'] = max( 1, min( 730, (int) ( $in['hdr_hsts_days'] ?? 180 ) ) );
@@ -96,6 +102,9 @@ class Botvanguard_Hardening {
 		$o['captcha_where'] = array(); foreach ( $d['captcha_where'] as $k => $v ) { $o['captcha_where'][ $k ] = empty( $in['captcha_where'][ $k ] ) ? 0 : 1; }
 		$o['activity_days'] = max( 7, min( 730, (int) ( $in['activity_days'] ?? 90 ) ) );
 		$o['alert_email']   = ( isset( $in['alert_email'] ) && is_email( $in['alert_email'] ) ) ? sanitize_email( $in['alert_email'] ) : '';
+		$o['alert_email2']  = ( isset( $in['alert_email2'] ) && is_email( $in['alert_email2'] ) ) ? sanitize_email( $in['alert_email2'] ) : '';
+		$wh = isset( $in['alert_webhook'] ) ? esc_url_raw( trim( (string) $in['alert_webhook'] ), array( 'https' ) ) : '';
+		$o['alert_webhook'] = ( '' !== $wh && wp_http_validate_url( $wh ) ) ? substr( $wh, 0, 500 ) : '';
 		$vk = preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $in['vuln_key'] ?? '' ) );
 		$o['vuln_key'] = ! empty( $in['vuln_key_clear'] ) ? '' : ( '' !== $vk ? substr( $vk, 0, 128 ) : (string) $old['vuln_key'] );
 		return $o;

@@ -256,7 +256,7 @@ class Botvanguard_Scanner {
 	}
 
 	// ---------- stage: plugins ----------
-	private static function wporg_slugs() {
+	public static function wporg_slugs() {
 		if ( ! function_exists( 'get_plugins' ) ) { require_once ABSPATH . 'wp-admin/includes/plugin.php'; }
 		$t = get_site_transient( 'update_plugins' ); $out = array();
 		foreach ( get_plugins() as $file => $data ) {
@@ -333,6 +333,9 @@ class Botvanguard_Scanner {
 			'htaccess_cloak'   => array( 'high', 'Redirects visitors who come from search engines', '/RewriteCond\s+%\{HTTP_(?:USER_AGENT|REFERER)\}[^\n]*(?:google|bing|yahoo|baidu|yandex)[^\n]*\s*\n\s*RewriteRule[^\n]*https?:\/\//i', 'ht' ),
 		);
 	}
+
+	/** Signature hits in a piece of text: list of array( id, severity, label, line, snippet ). */
+	public static function quick_hits( $text, $kind ) { return self::scan_text( (string) $text, $kind ); }
 
 	private static function scan_text( $text, $kind ) {
 		$hits = array();
@@ -534,7 +537,7 @@ class Botvanguard_Scanner {
 		if ( ! $ok && @copy( $abs, $to ) ) { wp_delete_file( $abs ); $ok = ! is_file( $abs ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.copy_copy
 		if ( ! $ok || is_file( $abs ) ) { return __( 'The file could not be moved (permissions).', 'botvanguard' ); }
 		$q = self::quarantined(); $q[ $qid ] = array( 'rel' => $f[ $id ]['rel'], 'time' => time(), 'title' => $f[ $id ]['title'], 'size' => (int) @filesize( $to ) ); update_option( self::QUARANTINE, $q, false ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		self::remove_finding( $id ); return '';
+		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( (string) $f[ $id ]['rel'], '' ); return '';
 	}
 
 	/** Findings that can be moved into quarantine from here (same rule as the single Quarantine button). */
@@ -589,6 +592,6 @@ class Botvanguard_Scanner {
 		if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'botvanguard' ); }
 		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
 		if ( ! $wp_filesystem || ! $wp_filesystem->put_contents( $dir . '/' . basename( $target ), $body, FS_CHMOD_FILE ) ) { return __( 'The file could not be written (permissions).', 'botvanguard' ); }
-		self::remove_finding( $id ); return '';
+		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( $rel, (string) md5( $body ) ); return '';
 	}
 }

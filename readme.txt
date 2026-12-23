@@ -3,9 +3,9 @@ Contributors: ssiddiqi4
 Donate link: https://paypal.me/SSiddiqi275
 Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.1
+Stable tag: 1.14.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -267,6 +267,9 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.2 =
+* Fix: Plugin Check findings in the cloaking check (page queries no longer set suppress_filters) and "Tested up to" is now 7.2.
 
 = 1.14.1 =
 * Fix: "Repair (restore the official file)" answered "Invalid path." when the missing file sat in a folder that is missing too (for example a plugin's tools folder). The folder is now created, inside the site only, and the file restored. The same applies to "Restore the clean copy".

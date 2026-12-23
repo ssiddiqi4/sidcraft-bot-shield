@@ -36,8 +36,8 @@ class Botvanguard_Cloak {
 	/** Pages to check: the home page, the newest posts and pages and one older page picked at random. */
 	public static function urls() {
 		$u = array( home_url( '/' ) );
-		$ids = get_posts( array( 'numberposts' => 4, 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'orderby' => 'date', 'order' => 'DESC', 'fields' => 'ids', 'suppress_filters' => true ) );
-		$rnd = get_posts( array( 'numberposts' => 1, 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'orderby' => 'rand', 'fields' => 'ids', 'suppress_filters' => true ) );
+		$ids = get_posts( array( 'numberposts' => 4, 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'orderby' => 'date', 'order' => 'DESC', 'fields' => 'ids' ) );
+		$rnd = get_posts( array( 'numberposts' => 1, 'post_type' => array( 'post', 'page' ), 'post_status' => 'publish', 'orderby' => 'rand', 'fields' => 'ids' ) );
 		foreach ( array_merge( (array) $ids, (array) $rnd ) as $id ) { $l = get_permalink( $id ); if ( $l ) { $u[] = $l; } }
 		return array_slice( array_values( array_unique( $u ) ), 0, 6 );
 	}
@@ -54,7 +54,7 @@ class Botvanguard_Cloak {
 	private static function fetch( $url, $p ) {
 		$h = array( 'Accept-Language' => 'en-US,en;q=0.9', 'Accept' => 'text/html,application/xhtml+xml', 'X-BV-Cloak' => self::token( 0 ) );
 		if ( '' !== $p[2] ) { $h['Referer'] = $p[2]; }
-		$r = wp_remote_get( add_query_arg( 'bvc', strtolower( wp_generate_password( 6, false ) ), $url ), array( 'timeout' => 15, 'redirection' => 0, 'user-agent' => $p[1], 'headers' => $h, 'limit_response_size' => 700000, 'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ) ) );
+		$r = wp_remote_get( add_query_arg( 'bvc', strtolower( wp_generate_password( 6, false ) ), $url ), array( 'timeout' => 15, 'redirection' => 0, 'user-agent' => $p[1], 'headers' => $h, 'limit_response_size' => 700000, 'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ) ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		if ( is_wp_error( $r ) ) { return array( 'err' => $r->get_error_message() ); }
 		return array( 'code' => (int) wp_remote_retrieve_response_code( $r ), 'loc' => (string) wp_remote_retrieve_header( $r, 'location' ), 'body' => (string) wp_remote_retrieve_body( $r ) );
 	}

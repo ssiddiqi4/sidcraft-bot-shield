@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.3
+Stable tag: 1.14.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -267,6 +267,9 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.4 =
+* Fix: installing the new sidcraft-botvanguard folder next to the old botvanguard folder caused a fatal error on activation. The second copy now stays switched off and shows a notice asking you to delete the older one.
 
 = 1.14.3 =
 * Fix: the text domain is now sidcraft-botvanguard, the same as the plugin's WordPress.org address, as the plugin review requires. No change in how the plugin works.

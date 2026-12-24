@@ -3,7 +3,7 @@
  * Plugin Name:       Sidcraft BotVanguard
  * Plugin URI:        https://github.com/ssiddiqi4/sidcraft-bot-shield
  * Description:       Lets search engines and AI assistants (Google, Bing, Apple, ChatGPT, Claude, Perplexity, Copilot and more) in, and blocks scrapers, scripts, scanners and fake bots. Also blocks countries, IP ranges, VPNs and Tor, with a web application firewall, two-factor login, a custom login address and a malware scanner.
- * Version:           1.14.3
+ * Version:           1.14.4
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Suhaib Siddiqi
@@ -16,13 +16,24 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
+// Another copy of this plugin (for example the old "botvanguard" folder next to the new "sidcraft-botvanguard" one) is already running:
+// stay dormant instead of loading the same classes twice, which would be a fatal error.
+if ( defined( 'BOTVANGUARD_VERSION' ) || function_exists( 'botvanguard_old_plugins' ) ) {
+	add_action( 'admin_notices', function () {
+		if ( current_user_can( 'activate_plugins' ) ) { echo '<div class="notice notice-warning"><p><strong>Sidcraft BotVanguard</strong> ' . esc_html__( 'is installed twice. This copy stays switched off. Deactivate and delete the older copy, then activate this one. Your settings are kept.', 'sidcraft-botvanguard' ) . '</p></div>'; }
+	} );
+	return;
+}
+
 // Moving from the old "Sidcraft Bot Shield" plugin: Sidcraft BotVanguard keeps its settings. The old plugin can sit in any folder
 // (sidcraft-bot-shield, sidcraft-bot-shield-main, ...), so it is found by its file name. Activating Sidcraft BotVanguard switches it off.
+if ( ! function_exists( 'botvanguard_old_plugins' ) ) {
 function botvanguard_old_plugins() {
 	$found = array();
 	foreach ( (array) get_option( 'active_plugins', array() ) as $f ) { if ( in_array( basename( (string) $f ), array( 'sidcraft-bot-shield.php', 'botvaguard.php' ), true ) ) { $found[ $f ] = false; } }
 	if ( is_multisite() ) { foreach ( array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) as $f ) { if ( in_array( basename( (string) $f ), array( 'sidcraft-bot-shield.php', 'botvaguard.php' ), true ) ) { $found[ $f ] = true; } } }
 	return $found; // plugin file => network wide.
+}
 }
 register_activation_hook( __FILE__, function () {
 	if ( ! function_exists( 'deactivate_plugins' ) ) { require_once ABSPATH . 'wp-admin/includes/plugin.php'; }
@@ -36,7 +47,7 @@ if ( botvanguard_old_plugins() ) {
 	return;
 }
 
-define( 'BOTVANGUARD_VERSION', '1.14.3' );
+define( 'BOTVANGUARD_VERSION', '1.14.4' );
 define( 'BOTVANGUARD_FILE', __FILE__ );
 define( 'BOTVANGUARD_DIR', plugin_dir_path( __FILE__ ) );
 

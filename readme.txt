@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.2
+Stable tag: 1.14.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -267,6 +267,9 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.3 =
+* Fix: the text domain is now sidcraft-botvanguard, the same as the plugin's WordPress.org address, as the plugin review requires. No change in how the plugin works.
 
 = 1.14.2 =
 * Fix: Plugin Check findings in the cloaking check (page queries no longer set suppress_filters) and "Tested up to" is now 7.2.

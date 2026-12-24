@@ -20,20 +20,20 @@ class Botvanguard_Readiness {
 		$h = Botvanguard_Hardening::all(); $scan = Botvanguard_ScanSettings::all(); $fw = Botvanguard_FwSettings::all(); $bots = Botvanguard_Settings::all(); $lg = Botvanguard_LoginSettings::all();
 		$mode = Botvanguard_FwSettings::effective_mode();
 		return array(
-			array( __( 'Bot blocking is on (not only watching)', 'botvanguard' ), 'block' === $bots['mode'] ? 'ok' : 'off', __( 'In “Monitor only” nothing is blocked yet. Check the list of what would be blocked, then switch to blocking.', 'botvanguard' ), $base . '-settings' ),
-			array( __( 'Firewall is enforcing', 'botvanguard' ), 'enabled' === $mode ? 'ok' : ( 'learning' === $mode ? 'warn' : 'off' ), __( 'The firewall only logs while it learns. It turns on by itself after the learning days.', 'botvanguard' ), $base . '-firewall' ),
-			array( __( 'Firewall runs before WordPress loads', 'botvanguard' ), Botvanguard_Firewall::ext_on() ? 'ok' : 'warn', __( 'Turn on “Extended protection” in the Firewall tab so attacks are stopped before other plugins load.', 'botvanguard' ), $base . '-firewall' ),
-			array( __( 'Login lockout for password guessing', 'botvanguard' ), $fw['bf_on'] ? 'ok' : 'off', __( 'Turn on the login brute-force protection.', 'botvanguard' ), $base . '-firewall' ),
-			array( __( 'Two-factor login', 'botvanguard' ), $lg['tfa_on'] ? 'ok' : 'off', __( 'A stolen password is not enough to sign in when two-factor login is on.', 'botvanguard' ), $base . '-login' ),
-			array( __( 'Malware scan runs on a schedule', 'botvanguard' ), 'off' !== $scan['schedule'] ? 'ok' : 'off', __( 'Schedule a daily scan.', 'botvanguard' ), $base . '-scan' ),
-			array( __( 'Scan results are emailed', 'botvanguard' ), ! empty( $scan['email_on'] ) ? 'ok' : 'off', __( 'Turn on the scan email so a problem is not found days later.', 'botvanguard' ), $base . '-scan' ),
-			array( __( 'Code files are watched for changes', 'botvanguard' ), $h['int_on'] ? 'ok' : 'off', __( 'Turn on “Watch code files for changes”.', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'Clean copies are kept (line-by-line repair)', 'botvanguard' ), $h['int_on'] && $h['base_on'] ? 'ok' : 'off', __( 'Needs the file watch. The copies make a changed file repairable.', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'Pages are compared as browser and Googlebot', 'botvanguard' ), $h['cloak_on'] ? 'ok' : 'off', __( 'Turn on the daily cloaking check.', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'Activity log and security alerts', 'botvanguard' ), $h['activity_on'] && $h['alert_admin'] ? 'ok' : 'off', __( 'Turn on the activity log and the alert emails.', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'A second way to receive alerts', 'botvanguard' ), ( is_email( $h['alert_email2'] ) || '' !== $h['alert_webhook'] ) ? 'ok' : 'warn', __( 'Add a second address or a Slack or Discord web address, so an alert is not left in one inbox.', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'Known vulnerabilities are looked up', 'botvanguard' ), ( $h['vuln_on'] && '' !== $h['vuln_key'] ) ? 'ok' : 'warn', __( 'Add a WPScan API token (free plan available).', 'botvanguard' ), $base . '-hardening' ),
-			array( __( 'Dashboard file editors are off', 'botvanguard' ), $h['no_file_edit'] ? 'ok' : 'warn', __( 'Switch off the theme and plugin editors: an attacker with a login cannot then change code from the dashboard.', 'botvanguard' ), $base . '-hardening' ),
+			array( __( 'Bot blocking is on (not only watching)', 'sidcraft-botvanguard' ), 'block' === $bots['mode'] ? 'ok' : 'off', __( 'In “Monitor only” nothing is blocked yet. Check the list of what would be blocked, then switch to blocking.', 'sidcraft-botvanguard' ), $base . '-settings' ),
+			array( __( 'Firewall is enforcing', 'sidcraft-botvanguard' ), 'enabled' === $mode ? 'ok' : ( 'learning' === $mode ? 'warn' : 'off' ), __( 'The firewall only logs while it learns. It turns on by itself after the learning days.', 'sidcraft-botvanguard' ), $base . '-firewall' ),
+			array( __( 'Firewall runs before WordPress loads', 'sidcraft-botvanguard' ), Botvanguard_Firewall::ext_on() ? 'ok' : 'warn', __( 'Turn on “Extended protection” in the Firewall tab so attacks are stopped before other plugins load.', 'sidcraft-botvanguard' ), $base . '-firewall' ),
+			array( __( 'Login lockout for password guessing', 'sidcraft-botvanguard' ), $fw['bf_on'] ? 'ok' : 'off', __( 'Turn on the login brute-force protection.', 'sidcraft-botvanguard' ), $base . '-firewall' ),
+			array( __( 'Two-factor login', 'sidcraft-botvanguard' ), $lg['tfa_on'] ? 'ok' : 'off', __( 'A stolen password is not enough to sign in when two-factor login is on.', 'sidcraft-botvanguard' ), $base . '-login' ),
+			array( __( 'Malware scan runs on a schedule', 'sidcraft-botvanguard' ), 'off' !== $scan['schedule'] ? 'ok' : 'off', __( 'Schedule a daily scan.', 'sidcraft-botvanguard' ), $base . '-scan' ),
+			array( __( 'Scan results are emailed', 'sidcraft-botvanguard' ), ! empty( $scan['email_on'] ) ? 'ok' : 'off', __( 'Turn on the scan email so a problem is not found days later.', 'sidcraft-botvanguard' ), $base . '-scan' ),
+			array( __( 'Code files are watched for changes', 'sidcraft-botvanguard' ), $h['int_on'] ? 'ok' : 'off', __( 'Turn on “Watch code files for changes”.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Clean copies are kept (line-by-line repair)', 'sidcraft-botvanguard' ), $h['int_on'] && $h['base_on'] ? 'ok' : 'off', __( 'Needs the file watch. The copies make a changed file repairable.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Pages are compared as browser and Googlebot', 'sidcraft-botvanguard' ), $h['cloak_on'] ? 'ok' : 'off', __( 'Turn on the daily cloaking check.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Activity log and security alerts', 'sidcraft-botvanguard' ), $h['activity_on'] && $h['alert_admin'] ? 'ok' : 'off', __( 'Turn on the activity log and the alert emails.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'A second way to receive alerts', 'sidcraft-botvanguard' ), ( is_email( $h['alert_email2'] ) || '' !== $h['alert_webhook'] ) ? 'ok' : 'warn', __( 'Add a second address or a Slack or Discord web address, so an alert is not left in one inbox.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Known vulnerabilities are looked up', 'sidcraft-botvanguard' ), ( $h['vuln_on'] && '' !== $h['vuln_key'] ) ? 'ok' : 'warn', __( 'Add a WPScan API token (free plan available).', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Dashboard file editors are off', 'sidcraft-botvanguard' ), $h['no_file_edit'] ? 'ok' : 'warn', __( 'Switch off the theme and plugin editors: an attacker with a login cannot then change code from the dashboard.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
 		);
 	}
 
@@ -51,26 +51,26 @@ class Botvanguard_Readiness {
 		$m = get_transient( 'botvanguard_ready_msg' ); if ( $m ) { delete_transient( 'botvanguard_ready_msg' ); echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $m ) . '</p></div>'; }
 		$items = self::items( $base ); list( $ok, $all ) = self::score( $items ); $hol = self::state();
 		$col = $ok === $all ? '#007a5a' : ( $ok >= $all - 3 ? '#996800' : '#b32d2e' );
-		echo '<div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:14px 18px;margin:14px 0;max-width:980px"><h2 style="margin-top:0">' . esc_html__( 'Security readiness', 'botvanguard' ) . ' <span style="color:' . esc_attr( $col ) . '">' . (int) $ok . ' / ' . (int) $all . '</span></h2>';
+		echo '<div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:14px 18px;margin:14px 0;max-width:980px"><h2 style="margin-top:0">' . esc_html__( 'Security readiness', 'sidcraft-botvanguard' ) . ' <span style="color:' . esc_attr( $col ) . '">' . (int) $ok . ' / ' . (int) $all . '</span></h2>';
 		$todo = array_filter( $items, function ( $i ) { return 'ok' !== $i[1]; } );
-		if ( ! $todo ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'Everything on the list is switched on.', 'botvanguard' ) . '</strong></p>'; }
+		if ( ! $todo ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'Everything on the list is switched on.', 'sidcraft-botvanguard' ) . '</strong></p>'; }
 		else {
 			echo '<table class="widefat striped"><tbody>';
-			foreach ( $todo as $i ) { echo '<tr><td style="width:24px">' . ( 'off' === $i[1] ? '<span style="color:#b32d2e">●</span>' : '<span style="color:#dba617">●</span>' ) . '</td><td><strong>' . esc_html( $i[0] ) . '</strong><br><span class="description">' . esc_html( $i[2] ) . '</span></td><td style="text-align:right;white-space:nowrap"><a href="' . esc_url( $i[3] ) . '">' . esc_html__( 'Change', 'botvanguard' ) . '</a></td></tr>'; }
+			foreach ( $todo as $i ) { echo '<tr><td style="width:24px">' . ( 'off' === $i[1] ? '<span style="color:#b32d2e">●</span>' : '<span style="color:#dba617">●</span>' ) . '</td><td><strong>' . esc_html( $i[0] ) . '</strong><br><span class="description">' . esc_html( $i[2] ) . '</span></td><td style="text-align:right;white-space:nowrap"><a href="' . esc_url( $i[3] ) . '">' . esc_html__( 'Change', 'sidcraft-botvanguard' ) . '</a></td></tr>'; }
 			echo '</tbody></table>';
 		}
-		echo '<h3>' . esc_html__( 'Holiday mode', 'botvanguard' ) . '</h3>';
+		echo '<h3>' . esc_html__( 'Holiday mode', 'sidcraft-botvanguard' ) . '</h3>';
 		if ( ! empty( $hol['on'] ) ) {
 			/* translators: 1: time ago */
-			echo '<p><strong style="color:#996800">' . esc_html( sprintf( __( 'On since %s ago.', 'botvanguard' ), human_time_diff( (int) $hol['since'] ) ) ) . '</strong>' . ( ! empty( $hol['until'] ) ? ' ' . esc_html( sprintf( /* translators: %s: date */ __( 'It turns off by itself on %s.', 'botvanguard' ), wp_date( get_option( 'date_format' ), (int) $hol['until'] ) ) ) : '' ) . '</p>';
-			echo '<p class="description">' . esc_html__( 'Turning it off puts every setting it changed back the way it was.', 'botvanguard' ) . '</p>';
-			self::btn( 'holiday_off', __( 'Turn holiday mode off', 'botvanguard' ), 'button', __( 'Turn holiday mode off and put the earlier settings back?', 'botvanguard' ) );
+			echo '<p><strong style="color:#996800">' . esc_html( sprintf( __( 'On since %s ago.', 'sidcraft-botvanguard' ), human_time_diff( (int) $hol['since'] ) ) ) . '</strong>' . ( ! empty( $hol['until'] ) ? ' ' . esc_html( sprintf( /* translators: %s: date */ __( 'It turns off by itself on %s.', 'sidcraft-botvanguard' ), wp_date( get_option( 'date_format' ), (int) $hol['until'] ) ) ) : '' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'Turning it off puts every setting it changed back the way it was.', 'sidcraft-botvanguard' ) . '</p>';
+			self::btn( 'holiday_off', __( 'Turn holiday mode off', 'sidcraft-botvanguard' ), 'button', __( 'Turn holiday mode off and put the earlier settings back?', 'sidcraft-botvanguard' ) );
 		} else {
-			echo '<p>' . esc_html__( 'For a busy or thinly staffed period (a sale, the holidays, a vacation). One switch turns on bot blocking, the enforcing firewall, the file watch with clean copies, the cloaking check, a daily scan with email and instant alerts. It never turns anything off, and “Turn off” puts back what it changed.', 'botvanguard' ) . '</p>';
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(' . esc_attr( wp_json_encode( __( 'Turn holiday mode on? Bot blocking will start blocking instead of only logging. Check the Bots tab first if you have not looked at the monitor list.', 'botvanguard' ) ) ) . ')">';
+			echo '<p>' . esc_html__( 'For a busy or thinly staffed period (a sale, the holidays, a vacation). One switch turns on bot blocking, the enforcing firewall, the file watch with clean copies, the cloaking check, a daily scan with email and instant alerts. It never turns anything off, and “Turn off” puts back what it changed.', 'sidcraft-botvanguard' ) . '</p>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(' . esc_attr( wp_json_encode( __( 'Turn holiday mode on? Bot blocking will start blocking instead of only logging. Check the Bots tab first if you have not looked at the monitor list.', 'sidcraft-botvanguard' ) ) ) . ')">';
 			wp_nonce_field( 'botvanguard_ready' ); echo '<input type="hidden" name="action" value="botvanguard_ready"><input type="hidden" name="do" value="holiday_on">';
-			echo '<label>' . esc_html__( 'Turn off by itself after', 'botvanguard' ) . ' <select name="days"><option value="0">' . esc_html__( 'never (I will turn it off)', 'botvanguard' ) . '</option><option value="7">7 ' . esc_html__( 'days', 'botvanguard' ) . '</option><option value="14" selected>14 ' . esc_html__( 'days', 'botvanguard' ) . '</option><option value="30">30 ' . esc_html__( 'days', 'botvanguard' ) . '</option><option value="45">45 ' . esc_html__( 'days', 'botvanguard' ) . '</option></select></label> ';
-			echo '<button class="button button-primary">' . esc_html__( 'Turn holiday mode on', 'botvanguard' ) . '</button></form>';
+			echo '<label>' . esc_html__( 'Turn off by itself after', 'sidcraft-botvanguard' ) . ' <select name="days"><option value="0">' . esc_html__( 'never (I will turn it off)', 'sidcraft-botvanguard' ) . '</option><option value="7">7 ' . esc_html__( 'days', 'sidcraft-botvanguard' ) . '</option><option value="14" selected>14 ' . esc_html__( 'days', 'sidcraft-botvanguard' ) . '</option><option value="30">30 ' . esc_html__( 'days', 'sidcraft-botvanguard' ) . '</option><option value="45">45 ' . esc_html__( 'days', 'sidcraft-botvanguard' ) . '</option></select></label> ';
+			echo '<button class="button button-primary">' . esc_html__( 'Turn holiday mode on', 'sidcraft-botvanguard' ) . '</button></form>';
 		}
 		echo '</div>';
 	}
@@ -135,7 +135,7 @@ class Botvanguard_Readiness {
 		Botvanguard_Scanner::schedule( true );
 		Botvanguard_Baseline::schedule();
 		Botvanguard_Activity::log( 'holiday', 'on' );
-		Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Holiday mode is on', 'botvanguard' ), sprintf( /* translators: %d: number of settings */ _n( 'Holiday mode turned %d setting on.', 'Holiday mode turned %d settings on.', count( $prev ), 'botvanguard' ), count( $prev ) ) . ( $until ? ' ' . sprintf( /* translators: %s: date */ __( 'It turns off by itself on %s.', 'botvanguard' ), wp_date( 'Y-m-d', $until ) ) : '' ) );
+		Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Holiday mode is on', 'sidcraft-botvanguard' ), sprintf( /* translators: %d: number of settings */ _n( 'Holiday mode turned %d setting on.', 'Holiday mode turned %d settings on.', count( $prev ), 'sidcraft-botvanguard' ), count( $prev ) ) . ( $until ? ' ' . sprintf( /* translators: %s: date */ __( 'It turns off by itself on %s.', 'sidcraft-botvanguard' ), wp_date( 'Y-m-d', $until ) ) : '' ) );
 		return count( $prev );
 	}
 
@@ -150,11 +150,11 @@ class Botvanguard_Readiness {
 	public static function end_cron() { self::disable(); }
 
 	public static function action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'botvanguard' ), 403 ); }
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_ready' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : ''; $msg = '';
-		if ( 'holiday_on' === $do ) { $d = isset( $_POST['days'] ) ? max( 0, min( 90, (int) $_POST['days'] ) ) : 14; $n = (int) self::enable( $d ); /* translators: %d: number of settings */ $msg = sprintf( _n( 'Holiday mode is on. %d setting was changed.', 'Holiday mode is on. %d settings were changed.', $n, 'botvanguard' ), $n ); }
-		if ( 'holiday_off' === $do ) { self::disable(); $msg = __( 'Holiday mode is off and the earlier settings are back.', 'botvanguard' ); }
+		if ( 'holiday_on' === $do ) { $d = isset( $_POST['days'] ) ? max( 0, min( 90, (int) $_POST['days'] ) ) : 14; $n = (int) self::enable( $d ); /* translators: %d: number of settings */ $msg = sprintf( _n( 'Holiday mode is on. %d setting was changed.', 'Holiday mode is on. %d settings were changed.', $n, 'sidcraft-botvanguard' ), $n ); }
+		if ( 'holiday_off' === $do ) { self::disable(); $msg = __( 'Holiday mode is off and the earlier settings are back.', 'sidcraft-botvanguard' ); }
 		set_transient( 'botvanguard_ready_msg', $msg, 60 );
 		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard' ) ); exit;
 	}

@@ -25,7 +25,7 @@ class Botvanguard_PkLogin {
 	}
 
 	public static function button() {
-		echo '<p style="margin:12px 0 0;clear:both"><button type="button" id="sbs-pkl" class="button button-secondary" style="width:100%;margin-bottom:8px">' . esc_html__( 'Sign in with a passkey', 'botvanguard' ) . '</button><span id="sbs-pkl-msg" style="display:none;color:#b32d2e"></span></p>';
+		echo '<p style="margin:12px 0 0;clear:both"><button type="button" id="sbs-pkl" class="button button-secondary" style="width:100%;margin-bottom:8px">' . esc_html__( 'Sign in with a passkey', 'sidcraft-botvanguard' ) . '</button><span id="sbs-pkl-msg" style="display:none;color:#b32d2e"></span></p>';
 	}
 
 	private static function url() { return site_url( 'wp-login.php?action=sbs_pk', 'login_post' ); }
@@ -45,7 +45,7 @@ class Botvanguard_PkLogin {
 
 	public static function handle() {
 		$ip = Botvanguard_Guard::client_ip();
-		if ( Botvanguard_Counter::hit( 'pkl|' . $ip, 60 ) > 20 ) { wp_send_json_error( array( 'message' => __( 'Too many tries. Wait a minute.', 'botvanguard' ) ), 429 ); }
+		if ( Botvanguard_Counter::hit( 'pkl|' . $ip, 60 ) > 20 ) { wp_send_json_error( array( 'message' => __( 'Too many tries. Wait a minute.', 'sidcraft-botvanguard' ) ), 429 ); }
 		$op = isset( $_POST['op'] ) ? sanitize_key( wp_unslash( $_POST['op'] ) ) : '';
 		if ( 'begin' === $op ) {
 			$ch = random_bytes( 32 ); $tok = wp_generate_password( 32, false ); $allow = array();
@@ -59,15 +59,15 @@ class Botvanguard_PkLogin {
 			$tok = isset( $_POST['tok'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', sanitize_text_field( wp_unslash( $_POST['tok'] ) ) ) : '';
 			$ch  = get_transient( 'sbs_pkl_' . $tok ); delete_transient( 'sbs_pkl_' . $tok );
 			$in  = json_decode( isset( $_POST['assertion'] ) ? (string) wp_unslash( $_POST['assertion'] ) : '', true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON from the browser; every field is verified cryptographically.
-			$fail = function ( $msg = '' ) { do_action( 'wp_login_failed', '', new WP_Error( 'sbs_pk', 'Passkey sign-in failed' ) ); wp_send_json_error( array( 'message' => '' !== $msg ? $msg : __( 'That passkey did not work.', 'botvanguard' ) ) ); }; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
-			if ( ! $ch || ! is_array( $in ) || empty( $in['id'] ) ) { $fail( __( 'The sign-in expired. Try again.', 'botvanguard' ) ); }
+			$fail = function ( $msg = '' ) { do_action( 'wp_login_failed', '', new WP_Error( 'sbs_pk', 'Passkey sign-in failed' ) ); wp_send_json_error( array( 'message' => '' !== $msg ? $msg : __( 'That passkey did not work.', 'sidcraft-botvanguard' ) ) ); }; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
+			if ( ! $ch || ! is_array( $in ) || empty( $in['id'] ) ) { $fail( __( 'The sign-in expired. Try again.', 'sidcraft-botvanguard' ) ); }
 			$user = self::user_for( (string) $in['id'] );
 			if ( ! $user ) { $fail(); }
 			$creds = array_values( array_filter( (array) get_user_meta( $user->ID, 'sbs2fa_passkeys', true ) ) );
 			$handle = Botvanguard_WebAuthn::b64u( hash_hmac( 'sha256', 'u' . $user->ID, wp_salt( 'auth' ), true ) );
 			if ( ! empty( $in['userHandle'] ) && ! hash_equals( $handle, (string) $in['userHandle'] ) ) { $fail(); }
 			$ad = Botvanguard_WebAuthn::unb64u( $in['authenticatorData'] ?? '' );
-			if ( strlen( $ad ) < 37 || ! ( ord( $ad[32] ) & 4 ) ) { $fail( __( 'The passkey was not checked with a fingerprint, face or PIN.', 'botvanguard' ) ); } // user verification is what makes it two factors.
+			if ( strlen( $ad ) < 37 || ! ( ord( $ad[32] ) & 4 ) ) { $fail( __( 'The passkey was not checked with a fingerprint, face or PIN.', 'sidcraft-botvanguard' ) ); } // user verification is what makes it two factors.
 			$res = Botvanguard_WebAuthn::verify_assertion( $in, Botvanguard_WebAuthn::unb64u( $ch ), $creds );
 			if ( is_wp_error( $res ) ) { $fail(); }
 			$user = apply_filters( 'authenticate', $user, // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook, so lockout and "is this user allowed" rules apply to passkey sign-in too.

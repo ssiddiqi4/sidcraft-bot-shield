@@ -16,16 +16,16 @@ class Botvanguard_Log {
 	/** Reason codes grouped into the types shown on the overview card. */
 	public static function types() {
 		return array(
-			'bots'    => array( __( 'Bad bots', 'botvanguard' ), '#b32d2e' ),
-			'probes'  => array( __( 'Attack probes & bans', 'botvanguard' ), '#8a2be2' ),
-			'country' => array( __( 'Country', 'botvanguard' ), '#2271b1' ),
-			'ip'      => array( __( 'Blocked addresses', 'botvanguard' ), '#bd5b00' ),
-			'vpn'     => array( __( 'VPN / proxy / Tor', 'botvanguard' ), '#007a5a' ),
-			'waf'     => array( __( 'Firewall rules', 'botvanguard' ), '#d63638' ),
-			'login'   => array( __( 'Login protection', 'botvanguard' ), '#996800' ),
-			'ddos'    => array( __( 'DDoS', 'botvanguard' ), '#7a1f1f' ),
-			'rest'    => array( __( 'REST API', 'botvanguard' ), '#0a7ea4' ),
-			'rate'    => array( __( 'Too many requests', 'botvanguard' ), '#646970' ),
+			'bots'    => array( __( 'Bad bots', 'sidcraft-botvanguard' ), '#b32d2e' ),
+			'probes'  => array( __( 'Attack probes & bans', 'sidcraft-botvanguard' ), '#8a2be2' ),
+			'country' => array( __( 'Country', 'sidcraft-botvanguard' ), '#2271b1' ),
+			'ip'      => array( __( 'Blocked addresses', 'sidcraft-botvanguard' ), '#bd5b00' ),
+			'vpn'     => array( __( 'VPN / proxy / Tor', 'sidcraft-botvanguard' ), '#007a5a' ),
+			'waf'     => array( __( 'Firewall rules', 'sidcraft-botvanguard' ), '#d63638' ),
+			'login'   => array( __( 'Login protection', 'sidcraft-botvanguard' ), '#996800' ),
+			'ddos'    => array( __( 'DDoS', 'sidcraft-botvanguard' ), '#7a1f1f' ),
+			'rest'    => array( __( 'REST API', 'sidcraft-botvanguard' ), '#0a7ea4' ),
+			'rate'    => array( __( 'Too many requests', 'sidcraft-botvanguard' ), '#646970' ),
 		);
 	}
 

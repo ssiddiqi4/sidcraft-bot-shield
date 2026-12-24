@@ -113,7 +113,7 @@ class Botvanguard_Integrity {
 				update_option( 'botvanguard_integrity_sent', $sig, false );
 				$e = (string) Botvanguard_Hardening::get( 'alert_email' ); $e = is_email( $e ) ? $e : (string) get_option( 'admin_email' );
 				$list = array_slice( array_merge( array_map( function ( $r ) { return 'NEW      ' . $r; }, $new ), array_map( function ( $r ) { return 'CHANGED  ' . $r; }, $chg ), array_map( function ( $r ) { return 'DELETED  ' . $r; }, $del ) ), 0, 40 );
-				Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Code files changed on your site', 'botvanguard' ), sprintf( /* translators: 1: new 2: changed 3: deleted */ __( "%1\$d new, %2\$d changed and %3\$d deleted code files since the last check, and no WordPress update explains them.\n\n", 'botvanguard' ), count( $new ), count( $chg ), count( $del ) ) . implode( "\n", $list ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
+				Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Code files changed on your site', 'sidcraft-botvanguard' ), sprintf( /* translators: 1: new 2: changed 3: deleted */ __( "%1\$d new, %2\$d changed and %3\$d deleted code files since the last check, and no WordPress update explains them.\n\n", 'sidcraft-botvanguard' ), count( $new ), count( $chg ), count( $del ) ) . implode( "\n", $list ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
 			}
 		}
 	}

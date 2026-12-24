@@ -83,7 +83,7 @@ class Botvanguard_Hardening {
 			$me = Botvanguard_Guard::client_ip();
 			if ( '' === $me || ! Botvanguard_Ranges::in_list( $me, preg_split( '/\R/', $ips ) ) ) {
 				$o['admin_ips'] = $old['admin_ips'];
-				add_settings_error( 'botvanguard_hard', 'admin_ips', sprintf( /* translators: %s: IP address */ __( 'The admin address list was not saved because it does not include your own address (%s). You would have locked yourself out.', 'botvanguard' ), '' === $me ? '?' : $me ), 'error' );
+				add_settings_error( 'botvanguard_hard', 'admin_ips', sprintf( /* translators: %s: IP address */ __( 'The admin address list was not saved because it does not include your own address (%s). You would have locked yourself out.', 'sidcraft-botvanguard' ), '' === $me ? '?' : $me ), 'error' );
 			}
 		}
 		$o['max_sessions'] = max( 0, min( 20, (int) ( $in['max_sessions'] ?? 0 ) ) );
@@ -95,9 +95,9 @@ class Botvanguard_Hardening {
 		$sec = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) ( $in['captcha_secret'] ?? '' ) );
 		$o['captcha_secret'] = ! empty( $in['captcha_secret_clear'] ) ? '' : ( '' !== $sec ? $sec : (string) $old['captcha_secret'] ); // a blank box keeps the saved key.
 		if ( 'off' !== $o['captcha'] ) {
-			if ( '' === $o['captcha_site'] || '' === $o['captcha_secret'] ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: it needs both the site key and the secret key.', 'botvanguard' ), 'error' ); }
-			elseif ( false === Botvanguard_Captcha::secret_ok( $o['captcha'], $o['captcha_secret'] ) ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: the provider says the secret key is not valid. Check that you copied the secret key (not the site key) from the right account.', 'botvanguard' ), 'error' ); }
-			else { add_settings_error( 'botvanguard_hard', 'captcha_test', __( 'CAPTCHA is on. Before you log out, open the login page in a private window and check that the box appears and that you can log in. Addresses in “Never block these addresses” and addresses you logged in from are never asked.', 'botvanguard' ), 'warning' ); }
+			if ( '' === $o['captcha_site'] || '' === $o['captcha_secret'] ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: it needs both the site key and the secret key.', 'sidcraft-botvanguard' ), 'error' ); }
+			elseif ( false === Botvanguard_Captcha::secret_ok( $o['captcha'], $o['captcha_secret'] ) ) { $o['captcha'] = 'off'; add_settings_error( 'botvanguard_hard', 'captcha', __( 'CAPTCHA was left off: the provider says the secret key is not valid. Check that you copied the secret key (not the site key) from the right account.', 'sidcraft-botvanguard' ), 'error' ); }
+			else { add_settings_error( 'botvanguard_hard', 'captcha_test', __( 'CAPTCHA is on. Before you log out, open the login page in a private window and check that the box appears and that you can log in. Addresses in “Never block these addresses” and addresses you logged in from are never asked.', 'sidcraft-botvanguard' ), 'warning' ); }
 		}
 		$o['captcha_where'] = array(); foreach ( $d['captcha_where'] as $k => $v ) { $o['captcha_where'][ $k ] = empty( $in['captcha_where'][ $k ] ) ? 0 : 1; }
 		$o['activity_days'] = max( 7, min( 730, (int) ( $in['activity_days'] ?? 90 ) ) );
@@ -155,7 +155,7 @@ class Botvanguard_Hardening {
 		if ( '' !== $ip && Botvanguard_Ranges::in_list( $ip, $list ) ) { return; }
 		Botvanguard_Log::add( 'block', 'ip_blocked', $ip, isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '', $rel );
 		status_header( 403 ); header( 'Content-Type: text/plain; charset=UTF-8' ); header( 'X-Robots-Tag: noindex' );
-		echo esc_html__( 'The dashboard and login page are limited to approved addresses.', 'botvanguard' );
+		echo esc_html__( 'The dashboard and login page are limited to approved addresses.', 'sidcraft-botvanguard' );
 		exit;
 	}
 
@@ -189,7 +189,7 @@ class Botvanguard_Hardening {
 			if ( 0 !== strpos( $route, '/' . ltrim( $p[0], '/' ) ) ) { continue; }
 			if ( $user->exists() && array_intersect( (array) $user->roles, explode( ',', $p[1] ) ) ) { continue; }
 			Botvanguard_Log::add( 'block', 'rest_role', Botvanguard_Guard::client_ip(), isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '', $route );
-			return new WP_Error( 'rest_forbidden_role', __( 'This part of the REST API is limited to certain roles.', 'botvanguard' ), array( 'status' => $user->exists() ? 403 : 401 ) );
+			return new WP_Error( 'rest_forbidden_role', __( 'This part of the REST API is limited to certain roles.', 'sidcraft-botvanguard' ), array( 'status' => $user->exists() ? 403 : 401 ) );
 		}
 		return $result;
 	}

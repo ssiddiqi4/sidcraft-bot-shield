@@ -103,7 +103,7 @@ class Botvanguard_Mailer {
 
 	/** Save the values on the screen, send a test email with them and keep the server conversation for the result box. */
 	public static function test_action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to do this.', 'botvanguard' ), 403 ); }
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to do this.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_mail_test', 'sbs_mail_nonce' );
 		$O  = Botvanguard_LoginSettings::OPTION;
 		$in = isset( $_POST[ $O ] ) && is_array( $_POST[ $O ] ) ? wp_unslash( $_POST[ $O ] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every key is cleaned in Botvanguard_LoginSettings::sanitize().
@@ -113,7 +113,7 @@ class Botvanguard_Mailer {
 		self::$override = $s; self::$log = ''; self::$error = '';
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		/* translators: %s: site name */
-		$ok = self::send( $to, sprintf( __( '[%s] Sidcraft BotVanguard test email', 'botvanguard' ), $site ), __( "This is a test email from Sidcraft BotVanguard.\n\nIf you can read it, login codes and alerts can reach you.", 'botvanguard' ) );
+		$ok = self::send( $to, sprintf( __( '[%s] Sidcraft BotVanguard test email', 'sidcraft-botvanguard' ), $site ), __( "This is a test email from Sidcraft BotVanguard.\n\nIf you can read it, login codes and alerts can reach you.", 'sidcraft-botvanguard' ) );
 		self::$override = null;
 		set_transient( 'sidcraft_botshield_mail_test_' . get_current_user_id(), array( 'ok' => (bool) $ok, 'to' => $to, 'error' => self::$error, 'log' => substr( self::$log, -3000 ), 'mode' => $s['mail_mode'] ), 300 );
 		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard&tab=login#sbs-mail' ) );

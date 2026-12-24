@@ -61,7 +61,7 @@ class Botvanguard_Captcha {
 		return is_array( $j ) && ! empty( $j['success'] );
 	}
 
-	private static function error() { return __( 'Please confirm that you are not a robot. If the box does not appear, the site key is probably not allowed for this address: check it in your CAPTCHA provider account.', 'botvanguard' ); }
+	private static function error() { return __( 'Please confirm that you are not a robot. If the box does not appear, the site key is probably not allowed for this address: check it in your CAPTCHA provider account.', 'sidcraft-botvanguard' ); }
 
 	/** Does the provider accept this secret key? A wrong secret is the common way to lock yourself out. null = could not find out. */
 	public static function secret_ok( $provider, $secret ) {

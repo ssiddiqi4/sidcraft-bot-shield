@@ -58,14 +58,14 @@ class Botvanguard_Scanner {
 		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $f ) { if ( is_file( self::dir() . $f ) ) { wp_delete_file( self::dir() . $f ); } }
 		delete_option( self::FINDINGS );
 		$st = array( 'status' => 'running', 'stages' => $stages, 'si' => 0, 'cursor' => 0, 'sub' => '', 'frac' => 0, 'log' => array(), 'files' => 0, 'skipped' => 0, 'started' => time(), 'finished' => 0, 'trigger' => $trigger, 'prev' => array_keys( get_option( 'sidcraft_botshield_prev_findings', array() ) ) );
-		self::say( $st, __( 'Scan started.', 'botvanguard' ) );
+		self::say( $st, __( 'Scan started.', 'sidcraft-botvanguard' ) );
 		self::save( $st );
 		if ( ! wp_next_scheduled( self::HOOK_TICK ) ) { wp_schedule_single_event( time() + 45, self::HOOK_TICK ); }
 		return $st;
 	}
 
 	public static function stop() {
-		$st = self::state(); if ( 'running' === $st['status'] ) { $st['status'] = 'stopped'; self::say( $st, __( 'Scan stopped.', 'botvanguard' ) ); self::save( $st ); }
+		$st = self::state(); if ( 'running' === $st['status'] ) { $st['status'] = 'stopped'; self::say( $st, __( 'Scan stopped.', 'sidcraft-botvanguard' ) ); self::save( $st ); }
 		wp_clear_scheduled_hook( self::HOOK_TICK );
 		return $st;
 	}
@@ -121,7 +121,7 @@ class Botvanguard_Scanner {
 	}
 
 	public static function stage_label( $stage ) {
-		$l = array( 'enumerate' => __( 'Listing files', 'botvanguard' ), 'core' => __( 'Checking WordPress core files', 'botvanguard' ), 'plugins' => __( 'Checking plugin files', 'botvanguard' ), 'malware' => __( 'Scanning files for malware', 'botvanguard' ), 'content' => __( 'Scanning posts and comments', 'botvanguard' ), 'config' => __( 'Looking for exposed files', 'botvanguard' ), 'updates' => __( 'Checking for updates', 'botvanguard' ), 'abandoned' => __( 'Checking for abandoned plugins', 'botvanguard' ), 'users' => __( 'Checking passwords', 'botvanguard' ), 'system' => __( 'Checking the server', 'botvanguard' ) );
+		$l = array( 'enumerate' => __( 'Listing files', 'sidcraft-botvanguard' ), 'core' => __( 'Checking WordPress core files', 'sidcraft-botvanguard' ), 'plugins' => __( 'Checking plugin files', 'sidcraft-botvanguard' ), 'malware' => __( 'Scanning files for malware', 'sidcraft-botvanguard' ), 'content' => __( 'Scanning posts and comments', 'sidcraft-botvanguard' ), 'config' => __( 'Looking for exposed files', 'sidcraft-botvanguard' ), 'updates' => __( 'Checking for updates', 'sidcraft-botvanguard' ), 'abandoned' => __( 'Checking for abandoned plugins', 'sidcraft-botvanguard' ), 'users' => __( 'Checking passwords', 'sidcraft-botvanguard' ), 'system' => __( 'Checking the server', 'sidcraft-botvanguard' ) );
 		return $l[ $stage ] ?? $stage;
 	}
 
@@ -148,7 +148,7 @@ class Botvanguard_Scanner {
 		$new = array_diff( array_keys( $f ), (array) ( $st['prev'] ?? array() ) );
 		update_option( 'sidcraft_botshield_prev_findings', $f, false );
 		$st['status'] = 'done'; $st['finished'] = time(); $st['frac'] = 0;
-		self::say( $st, sprintf( /* translators: %d: number of findings */ __( 'Scan finished. %d result(s).', 'botvanguard' ), count( $f ) ) );
+		self::say( $st, sprintf( /* translators: %d: number of findings */ __( 'Scan finished. %d result(s).', 'sidcraft-botvanguard' ), count( $f ) ) );
 		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $x ) { if ( is_file( self::dir() . $x ) ) { wp_delete_file( self::dir() . $x ); } }
 		wp_clear_scheduled_hook( self::HOOK_TICK );
 		self::email( $f, $new );
@@ -161,7 +161,7 @@ class Botvanguard_Scanner {
 		if ( ! $rows ) { return; }
 		$to = '' !== $o['email_to'] ? $o['email_to'] : get_option( 'admin_email' );
 		/* translators: %s: site name */
-		Botvanguard_Mailer::send( $to, sprintf( __( '[%s] Sidcraft BotVanguard scan found new problems', 'botvanguard' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ), implode( "\n", array_slice( $rows, 0, 25 ) ) . ( count( $rows ) > 25 ? "\n…" : '' ) . "\n\n" . admin_url( 'admin.php?page=botvanguard&tab=scan' ) );
+		Botvanguard_Mailer::send( $to, sprintf( __( '[%s] Sidcraft BotVanguard scan found new problems', 'sidcraft-botvanguard' ), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ), implode( "\n", array_slice( $rows, 0, 25 ) ) . ( count( $rows ) > 25 ? "\n…" : '' ) . "\n\n" . admin_url( 'admin.php?page=botvanguard&tab=scan' ) );
 	}
 
 	// ---------- helpers ----------
@@ -214,7 +214,7 @@ class Botvanguard_Scanner {
 		if ( '' !== $buf ) { file_put_contents( $listf, $buf, FILE_APPEND ); }
 		file_put_contents( $dirf, wp_json_encode( $stack ) );
 		$st['frac'] = $stack ? 0.5 : 1; $st['cursor'] = 1;
-		if ( ! $stack ) { self::say( $st, sprintf( /* translators: %d: number of files */ __( '%d files to check.', 'botvanguard' ), $st['files'] ) ); }
+		if ( ! $stack ) { self::say( $st, sprintf( /* translators: %d: number of files */ __( '%d files to check.', 'sidcraft-botvanguard' ), $st['files'] ) ); }
 		return ! $stack;
 	}
 
@@ -233,7 +233,7 @@ class Botvanguard_Scanner {
 			$j = self::remote_json( 'https://api.wordpress.org/core/checksums/1.0/?version=' . rawurlencode( $wp_version ) . '&locale=' . rawurlencode( $loc ) );
 			if ( ! $j || empty( $j['checksums'] ) ) { $j = self::remote_json( 'https://api.wordpress.org/core/checksums/1.0/?version=' . rawurlencode( $wp_version ) . '&locale=en_US' ); }
 			$sums = $j['checksums'] ?? null;
-			if ( ! is_array( $sums ) || ! $sums ) { self::say( $st, __( 'Could not get the official core file list (WordPress.org not reachable, or this is a development version). Skipped.', 'botvanguard' ) ); return true; }
+			if ( ! is_array( $sums ) || ! $sums ) { self::say( $st, __( 'Could not get the official core file list (WordPress.org not reachable, or this is a development version). Skipped.', 'sidcraft-botvanguard' ) ); return true; }
 			set_transient( $k, $sums, 12 * HOUR_IN_SECONDS );
 		}
 		$keys = array_keys( $sums ); $n = count( $keys ); $root = rtrim( wp_normalize_path( ABSPATH ), '/' ); $ver = array();
@@ -241,8 +241,8 @@ class Botvanguard_Scanner {
 			$rel = $keys[ $i ];
 			if ( 0 === strpos( $rel, 'wp-content/' ) ) { continue; }
 			$abs = $root . '/' . $rel;
-			if ( ! is_file( $abs ) ) { if ( ! preg_match( '#^(?:readme\.html|license\.txt|wp-config-sample\.php)$#', $rel ) ) { self::add( 'core_missing', 'medium', __( 'A WordPress core file is missing', 'botvanguard' ), $rel, $rel, array( 'repair' => 'core' ) ); } }
-			elseif ( md5_file( $abs ) !== $sums[ $rel ] ) { self::add( 'core_modified', 'high', __( 'WordPress core file was modified', 'botvanguard' ), sprintf( /* translators: %s: file */ __( '%1$s is different from the official WordPress %2$s file.', 'botvanguard' ), $rel, $wp_version ), $rel, array( 'repair' => 'core' ) ); }
+			if ( ! is_file( $abs ) ) { if ( ! preg_match( '#^(?:readme\.html|license\.txt|wp-config-sample\.php)$#', $rel ) ) { self::add( 'core_missing', 'medium', __( 'A WordPress core file is missing', 'sidcraft-botvanguard' ), $rel, $rel, array( 'repair' => 'core' ) ); } }
+			elseif ( md5_file( $abs ) !== $sums[ $rel ] ) { self::add( 'core_modified', 'high', __( 'WordPress core file was modified', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%1$s is different from the official WordPress %2$s file.', 'sidcraft-botvanguard' ), $rel, $wp_version ), $rel, array( 'repair' => 'core' ) ); }
 			else { $ver[] = $rel; }
 			if ( microtime( true ) >= $deadline ) { self::verified_add( $ver ); $st['cursor'] = $i + 1; $st['frac'] = $i / $n; return false; }
 		}
@@ -250,7 +250,7 @@ class Botvanguard_Scanner {
 		foreach ( array_keys( self::list_files() ) as $rel ) {
 			if ( ! preg_match( '#^(?:wp-admin/|wp-includes/|[^/]+\.php$)#', $rel ) || isset( $sums[ $rel ] ) || 'wp-config.php' === $rel ) { continue; }
 			if ( ! preg_match( '/\.(?:php\d?|phtml|pht|phar)$/i', $rel ) ) { continue; }
-			self::add( 'core_unknown', 'high', __( 'Unknown PHP file in a WordPress core folder', 'botvanguard' ), sprintf( /* translators: %s: file */ __( '%s is not part of WordPress. Core folders only contain files that ship with WordPress.', 'botvanguard' ), $rel ), $rel );
+			self::add( 'core_unknown', 'high', __( 'Unknown PHP file in a WordPress core folder', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%s is not part of WordPress. Core folders only contain files that ship with WordPress.', 'sidcraft-botvanguard' ), $rel ), $rel );
 		}
 		return true;
 	}
@@ -280,12 +280,12 @@ class Botvanguard_Scanner {
 					$rel = $base . $f; $abs = rtrim( wp_normalize_path( ABSPATH ), '/' ) . '/' . $rel; $md5 = is_array( $h['md5'] ?? null ) ? $h['md5'][0] : ( $h['md5'] ?? '' );
 					if ( ! is_file( $abs ) ) { if ( preg_match( '/\.(php|js)$/', $f ) ) { $missing[] = $f; } continue; }
 					if ( '' !== $md5 && md5_file( $abs ) === $md5 ) { $ver[] = $rel; }
-					elseif ( ! self::excluded( $rel ) ) { self::add( 'plugin_modified', 'high', sprintf( /* translators: %s: plugin */ __( 'A file of the plugin “%s” was modified', 'botvanguard' ), $p['name'] ), sprintf( /* translators: 1: file 2: version */ __( '%1$s is different from the official version %2$s on WordPress.org.', 'botvanguard' ), $rel, $p['version'] ), $rel, array( 'repair' => 'plugin', 'slug' => $p['slug'], 'version' => $p['version'], 'file' => $f ) ); }
+					elseif ( ! self::excluded( $rel ) ) { self::add( 'plugin_modified', 'high', sprintf( /* translators: %s: plugin */ __( 'A file of the plugin “%s” was modified', 'sidcraft-botvanguard' ), $p['name'] ), sprintf( /* translators: 1: file 2: version */ __( '%1$s is different from the official version %2$s on WordPress.org.', 'sidcraft-botvanguard' ), $rel, $p['version'] ), $rel, array( 'repair' => 'plugin', 'slug' => $p['slug'], 'version' => $p['version'], 'file' => $f ) ); }
 				}
 				self::verified_add( $ver );
-				if ( count( $missing ) > 5 ) { self::add( 'plugin_missing_many', 'low', sprintf( /* translators: 1: number 2: plugin */ __( '%1$d files of the plugin “%2$s” are missing', 'botvanguard' ), count( $missing ), $p['name'] ), sprintf( /* translators: %s: file names */ __( 'For example: %s. Reinstall the plugin to restore them.', 'botvanguard' ), implode( ', ', array_slice( $missing, 0, 4 ) ) ), '', array( 'key' => $p['slug'], 'link' => admin_url( 'plugins.php' ) ) ); }
-				else { foreach ( $missing as $f ) { self::add( 'plugin_missing', 'low', sprintf( /* translators: %s: plugin */ __( 'A file of the plugin “%s” is missing', 'botvanguard' ), $p['name'] ), $base . $f, $base . $f, array( 'repair' => 'plugin', 'slug' => $p['slug'], 'version' => $p['version'], 'file' => $f ) ); } }
-				foreach ( array_keys( $files ) as $rel ) { if ( 0 === strpos( $rel, $base ) && preg_match( '/\.(?:php\d?|phtml|pht|phar)$/i', $rel ) && ! isset( $j['files'][ substr( $rel, strlen( $base ) ) ] ) && ! self::excluded( $rel ) ) { self::add( 'plugin_unknown', 'medium', sprintf( /* translators: %s: plugin */ __( 'Unknown PHP file inside the plugin “%s”', 'botvanguard' ), $p['name'] ), sprintf( /* translators: %s: file */ __( '%s is not part of this version of the plugin.', 'botvanguard' ), $rel ), $rel ); } }
+				if ( count( $missing ) > 5 ) { self::add( 'plugin_missing_many', 'low', sprintf( /* translators: 1: number 2: plugin */ __( '%1$d files of the plugin “%2$s” are missing', 'sidcraft-botvanguard' ), count( $missing ), $p['name'] ), sprintf( /* translators: %s: file names */ __( 'For example: %s. Reinstall the plugin to restore them.', 'sidcraft-botvanguard' ), implode( ', ', array_slice( $missing, 0, 4 ) ) ), '', array( 'key' => $p['slug'], 'link' => admin_url( 'plugins.php' ) ) ); }
+				else { foreach ( $missing as $f ) { self::add( 'plugin_missing', 'low', sprintf( /* translators: %s: plugin */ __( 'A file of the plugin “%s” is missing', 'sidcraft-botvanguard' ), $p['name'] ), $base . $f, $base . $f, array( 'repair' => 'plugin', 'slug' => $p['slug'], 'version' => $p['version'], 'file' => $f ) ); } }
+				foreach ( array_keys( $files ) as $rel ) { if ( 0 === strpos( $rel, $base ) && preg_match( '/\.(?:php\d?|phtml|pht|phar)$/i', $rel ) && ! isset( $j['files'][ substr( $rel, strlen( $base ) ) ] ) && ! self::excluded( $rel ) ) { self::add( 'plugin_unknown', 'medium', sprintf( /* translators: %s: plugin */ __( 'Unknown PHP file inside the plugin “%s”', 'sidcraft-botvanguard' ), $p['name'] ), sprintf( /* translators: %s: file */ __( '%s is not part of this version of the plugin.', 'sidcraft-botvanguard' ), $rel ), $rel ); } }
 			}
 			if ( microtime( true ) >= $deadline ) { $st['cursor'] = $i + 1; $st['frac'] = ( $i + 1 ) / max( 1, $n ); return false; }
 		}
@@ -301,11 +301,11 @@ class Botvanguard_Scanner {
 		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true ); $q = is_array( $j ) ? (string) ( $j['query_status'] ?? '' ) : '';
 		if ( 200 !== (int) wp_remote_retrieve_response_code( $r ) || ! is_array( $j ) || ( '' === $q ) ) {
 			/* translators: %d: HTTP status code */
-			update_option( 'sidcraft_botshield_mb_err', sprintf( __( 'MalwareBazaar answered with code %d. Check the Auth-Key.', 'botvanguard' ), (int) wp_remote_retrieve_response_code( $r ) ), false ); return '';
+			update_option( 'sidcraft_botshield_mb_err', sprintf( __( 'MalwareBazaar answered with code %d. Check the Auth-Key.', 'sidcraft-botvanguard' ), (int) wp_remote_retrieve_response_code( $r ) ), false ); return '';
 		}
 		if ( 'hash_not_found' === $q ) { delete_option( 'sidcraft_botshield_mb_err' ); set_transient( $ck, 'none', 7 * DAY_IN_SECONDS ); return ''; }
 		$d = isset( $j['data'][0] ) && is_array( $j['data'][0] ) ? $j['data'][0] : null;
-		if ( ! $d ) { update_option( 'sidcraft_botshield_mb_err', sprintf( /* translators: %s: status text from the service */ __( 'MalwareBazaar answered: %s', 'botvanguard' ), sanitize_text_field( $q ) ), false ); return ''; }
+		if ( ! $d ) { update_option( 'sidcraft_botshield_mb_err', sprintf( /* translators: %s: status text from the service */ __( 'MalwareBazaar answered: %s', 'sidcraft-botvanguard' ), sanitize_text_field( $q ) ), false ); return ''; }
 		delete_option( 'sidcraft_botshield_mb_err' );
 		$fam = ! empty( $d['signature'] ) && is_string( $d['signature'] ) ? sanitize_text_field( $d['signature'] ) : 'malware';
 		set_transient( $ck, $fam, 7 * DAY_IN_SECONDS );
@@ -365,19 +365,19 @@ class Botvanguard_Scanner {
 			$is_code = in_array( $ext, array( 'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'inc' ), true );
 			$in_up = 0 === strpos( $rel, 'wp-content/uploads/' );
 			if ( ! isset( $verified[ $rel ] ) ) {
-				if ( $is_code && $in_up && $size > 80 ) { self::add( 'upload_php', 'high', __( 'PHP file inside the uploads folder', 'botvanguard' ), __( 'Uploads should only hold media. A PHP file here is a common sign of a hacked site.', 'botvanguard' ), $rel ); }
+				if ( $is_code && $in_up && $size > 80 ) { self::add( 'upload_php', 'high', __( 'PHP file inside the uploads folder', 'sidcraft-botvanguard' ), __( 'Uploads should only hold media. A PHP file here is a common sign of a hacked site.', 'sidcraft-botvanguard' ), $rel ); }
 				if ( $size > $max ) { $st['skipped']++; }
 				elseif ( is_readable( $abs ) ) {
 					$kind = $is_code ? 'php' : ( 'js' === $ext ? 'js' : ( '.htaccess' === $base || '.user.ini' === $base ? 'ht' : 'img' ) );
-					if ( 'img' === $kind ) { if ( $do_img && $in_up ) { $head = (string) file_get_contents( $abs, false, null, 0, 65536 ); if ( preg_match( '/<\?php|<\?=|<script\s+language\s*=\s*[\'"]?php/i', $head, $m, PREG_OFFSET_CAPTURE ) ) { self::add( 'image_php', 'critical', __( 'A media file contains hidden PHP code', 'botvanguard' ), __( 'This file looks like an image or document but contains PHP code.', 'botvanguard' ), $rel, array( 'sig' => 'img', 'line' => substr_count( substr( $head, 0, (int) $m[0][1] ), "\n" ) + 1 ) ); } } }
+					if ( 'img' === $kind ) { if ( $do_img && $in_up ) { $head = (string) file_get_contents( $abs, false, null, 0, 65536 ); if ( preg_match( '/<\?php|<\?=|<script\s+language\s*=\s*[\'"]?php/i', $head, $m, PREG_OFFSET_CAPTURE ) ) { self::add( 'image_php', 'critical', __( 'A media file contains hidden PHP code', 'sidcraft-botvanguard' ), __( 'This file looks like an image or document but contains PHP code.', 'sidcraft-botvanguard' ), $rel, array( 'sig' => 'img', 'line' => substr_count( substr( $head, 0, (int) $m[0][1] ), "\n" ) + 1 ) ); } } }
 					elseif ( $do_mal ) {
 						$text = (string) file_get_contents( $abs, false, null, 0, $max );
 						$found = self::scan_text( $text, $kind );
 						if ( $found && Botvanguard_ScanSettings::get( 'mb_on' ) && '' !== (string) Botvanguard_ScanSettings::get( 'mb_key' ) && (int) ( $st['mb'] ?? 0 ) < 30 ) {
 							$st['mb'] = (int) ( $st['mb'] ?? 0 ) + 1; $known = self::mb_lookup( $abs );
-							if ( $known ) { self::add( 'malware', 'critical', sprintf( /* translators: %s: malware family */ __( 'Known malware (MalwareBazaar): %s', 'botvanguard' ), $known ), $rel, $rel, array( 'sig' => 'known_malware', 'line' => 0, 'snippet' => '' ) ); }
+							if ( $known ) { self::add( 'malware', 'critical', sprintf( /* translators: %s: malware family */ __( 'Known malware (MalwareBazaar): %s', 'sidcraft-botvanguard' ), $known ), $rel, $rel, array( 'sig' => 'known_malware', 'line' => 0, 'snippet' => '' ) ); }
 						}
-						foreach ( $found as $hit ) { self::add( 'malware', $hit[1], sprintf( /* translators: %s: description */ __( 'Suspicious code: %s', 'botvanguard' ), $hit[2] ), $rel . ':' . $hit[3], $rel, array( 'sig' => $hit[0], 'line' => $hit[3], 'snippet' => $hit[4] ) ); }
+						foreach ( $found as $hit ) { self::add( 'malware', $hit[1], sprintf( /* translators: %s: description */ __( 'Suspicious code: %s', 'sidcraft-botvanguard' ), $hit[2] ), $rel . ':' . $hit[3], $rel, array( 'sig' => $hit[0], 'line' => $hit[3], 'snippet' => $hit[4] ) ); }
 					}
 				}
 			}
@@ -390,14 +390,14 @@ class Botvanguard_Scanner {
 	// ---------- stage: content ----------
 	private static function content_hits( $text, $own_host ) {
 		$h = array();
-		if ( preg_match( '/<iframe[^>]*(?:width|height)\s*=\s*["\']?[01]["\']?[\s>]|<iframe[^>]*style\s*=\s*["\'][^"\']*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i', $text ) ) { $h[] = array( 'high', __( 'Hidden iframe', 'botvanguard' ) ); }
-		if ( preg_match( '/<script[^>]*>[^<]*(?:eval\s*\(|document\.write\s*\(\s*unescape|atob\s*\()/i', $text ) ) { $h[] = array( 'high', __( 'Script that hides its code', 'botvanguard' ) ); }
+		if ( preg_match( '/<iframe[^>]*(?:width|height)\s*=\s*["\']?[01]["\']?[\s>]|<iframe[^>]*style\s*=\s*["\'][^"\']*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i', $text ) ) { $h[] = array( 'high', __( 'Hidden iframe', 'sidcraft-botvanguard' ) ); }
+		if ( preg_match( '/<script[^>]*>[^<]*(?:eval\s*\(|document\.write\s*\(\s*unescape|atob\s*\()/i', $text ) ) { $h[] = array( 'high', __( 'Script that hides its code', 'sidcraft-botvanguard' ) ); }
 		if ( preg_match_all( '/<script[^>]+src\s*=\s*["\']https?:\/\/([^\/"\']+)/i', $text, $m ) ) {
 			$ok = '/(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|google\.com|googletagmanager\.com|google-analytics\.com|gstatic\.com|googleapis\.com|facebook\.net|facebook\.com|twitter\.com|x\.com|cloudflare\.com|jsdelivr\.net|unpkg\.com|cdnjs\.com|jquery\.com|paypal\.com|stripe\.com|vimeo\.com|instagram\.com|tiktok\.com|calendly\.com|hsforms\.net|hubspot\.com|mailchimp\.com|wp\.com|wordpress\.com|linkedin\.com|pinterest\.com|typeform\.com|trustpilot\.com|' . preg_quote( $own_host, '/' ) . ')$/i';
-			foreach ( $m[1] as $host ) { if ( ! preg_match( $ok, $host ) ) { $h[] = array( 'medium', sprintf( /* translators: %s: host */ __( 'Loads a script from %s', 'botvanguard' ), $host ) ); break; } }
+			foreach ( $m[1] as $host ) { if ( ! preg_match( $ok, $host ) ) { $h[] = array( 'medium', sprintf( /* translators: %s: host */ __( 'Loads a script from %s', 'sidcraft-botvanguard' ), $host ) ); break; } }
 		}
-		if ( preg_match( '/<(?:div|span|p)[^>]*style\s*=\s*["\'][^"\']*(?:display\s*:\s*none|visibility\s*:\s*hidden|left\s*:\s*-\d{3,}px)[^"\']*["\'][^>]*>(?:(?!<\/(?:div|span|p)>).){0,500}<a\s[^>]*href\s*=\s*["\']https?:\/\//is', $text ) ) { $h[] = array( 'medium', __( 'Hidden links', 'botvanguard' ) ); }
-		if ( preg_match_all( '/<a\s[^>]*href\s*=/i', $text ) >= 2 && preg_match( '/\b(?:viagra|cialis|levitra|payday\s+loans?|online\s+casino|casino\s+online|replica\s+watches|essay\s+writing\s+service|buy\s+cheap\s+\w+\s+online)\b/i', $text ) ) { $h[] = array( 'medium', __( 'Spam links', 'botvanguard' ) ); }
+		if ( preg_match( '/<(?:div|span|p)[^>]*style\s*=\s*["\'][^"\']*(?:display\s*:\s*none|visibility\s*:\s*hidden|left\s*:\s*-\d{3,}px)[^"\']*["\'][^>]*>(?:(?!<\/(?:div|span|p)>).){0,500}<a\s[^>]*href\s*=\s*["\']https?:\/\//is', $text ) ) { $h[] = array( 'medium', __( 'Hidden links', 'sidcraft-botvanguard' ) ); }
+		if ( preg_match_all( '/<a\s[^>]*href\s*=/i', $text ) >= 2 && preg_match( '/\b(?:viagra|cialis|levitra|payday\s+loans?|online\s+casino|casino\s+online|replica\s+watches|essay\s+writing\s+service|buy\s+cheap\s+\w+\s+online)\b/i', $text ) ) { $h[] = array( 'medium', __( 'Spam links', 'sidcraft-botvanguard' ) ); }
 		return $h;
 	}
 
@@ -408,7 +408,7 @@ class Botvanguard_Scanner {
 			do {
 				$ids = get_posts( array( 'post_type' => 'any', 'post_status' => array( 'publish', 'private', 'draft', 'pending', 'future' ), 'posts_per_page' => $per, 'offset' => (int) $st['cursor'], 'orderby' => 'ID', 'order' => 'ASC', 'no_found_rows' => true ) );
 				foreach ( $ids as $p ) {
-					foreach ( self::content_hits( (string) $p->post_content, $host ) as $hit ) { self::add( 'content', $hit[0], sprintf( /* translators: %s: problem */ __( 'Suspicious content: %s', 'botvanguard' ), $hit[1] ), sprintf( /* translators: 1: title 2: type */ __( '“%1$s” (%2$s)', 'botvanguard' ), $p->post_title, $p->post_type ), '', array( 'post' => $p->ID, 'key' => $hit[1] ) ); }
+					foreach ( self::content_hits( (string) $p->post_content, $host ) as $hit ) { self::add( 'content', $hit[0], sprintf( /* translators: %s: problem */ __( 'Suspicious content: %s', 'sidcraft-botvanguard' ), $hit[1] ), sprintf( /* translators: 1: title 2: type */ __( '“%1$s” (%2$s)', 'sidcraft-botvanguard' ), $p->post_title, $p->post_type ), '', array( 'post' => $p->ID, 'key' => $hit[1] ) ); }
 				}
 				$st['cursor'] += $per;
 				if ( count( $ids ) < $per ) { $st['sub'] = 'comments'; $st['cursor'] = 0; break; }
@@ -418,7 +418,7 @@ class Botvanguard_Scanner {
 		if ( 'comments' === $st['sub'] ) {
 			do {
 				$cs = get_comments( array( 'status' => 'all', 'number' => 100, 'offset' => (int) $st['cursor'], 'orderby' => 'comment_ID', 'order' => 'ASC' ) );
-				foreach ( $cs as $c ) { foreach ( self::content_hits( (string) $c->comment_content, $host ) as $hit ) { self::add( 'comment', $hit[0], sprintf( /* translators: %s: problem */ __( 'Suspicious comment: %s', 'botvanguard' ), $hit[1] ), sprintf( /* translators: %s: author */ __( 'Comment by %s', 'botvanguard' ), $c->comment_author ), '', array( 'comment' => $c->comment_ID, 'key' => $hit[1] ) ); } }
+				foreach ( $cs as $c ) { foreach ( self::content_hits( (string) $c->comment_content, $host ) as $hit ) { self::add( 'comment', $hit[0], sprintf( /* translators: %s: problem */ __( 'Suspicious comment: %s', 'sidcraft-botvanguard' ), $hit[1] ), sprintf( /* translators: %s: author */ __( 'Comment by %s', 'sidcraft-botvanguard' ), $c->comment_author ), '', array( 'comment' => $c->comment_ID, 'key' => $hit[1] ) ); } }
 				$st['cursor'] += 100;
 				if ( count( $cs ) < 100 ) { return true; }
 				if ( microtime( true ) >= $deadline ) { return false; }
@@ -439,14 +439,14 @@ class Botvanguard_Scanner {
 			if ( is_file( $abs ) && filesize( $abs ) > 0 ) {
 				$r = wp_safe_remote_get( home_url( '/' . $rel ), array( 'timeout' => 4, 'redirection' => 0, 'limit_response_size' => 2048 ) );
 				$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
-				if ( 200 === $code ) { self::add( 'config_file', 'critical', __( 'Sensitive file is publicly downloadable', 'botvanguard' ), sprintf( /* translators: %s: file */ __( '%s can be opened by anyone through your website address. Remove it or block access.', 'botvanguard' ), $rel ), $rel ); }
-				else { self::add( 'config_file', 'medium', __( 'Backup, log or information file found', 'botvanguard' ), sprintf( /* translators: %s: file */ __( '%s should not be on a live site. It does not seem to be public, but remove it to be safe.', 'botvanguard' ), $rel ), $rel ); }
+				if ( 200 === $code ) { self::add( 'config_file', 'critical', __( 'Sensitive file is publicly downloadable', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%s can be opened by anyone through your website address. Remove it or block access.', 'sidcraft-botvanguard' ), $rel ), $rel ); }
+				else { self::add( 'config_file', 'medium', __( 'Backup, log or information file found', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%s should not be on a live site. It does not seem to be public, but remove it to be safe.', 'sidcraft-botvanguard' ), $rel ), $rel ); }
 			}
 			if ( microtime( true ) >= $deadline ) { $st['cursor'] = $i + 1; return false; }
 		}
-		if ( is_file( $root . 'readme.html' ) ) { self::add( 'config_file', 'low', __( 'readme.html shows your WordPress version', 'botvanguard' ), __( 'Delete readme.html from the site root; it tells attackers which WordPress version you run.', 'botvanguard' ), 'readme.html' ); }
+		if ( is_file( $root . 'readme.html' ) ) { self::add( 'config_file', 'low', __( 'readme.html shows your WordPress version', 'sidcraft-botvanguard' ), __( 'Delete readme.html from the site root; it tells attackers which WordPress version you run.', 'sidcraft-botvanguard' ), 'readme.html' ); }
 		$r = wp_safe_remote_get( content_url( '/uploads/' ), array( 'timeout' => 4, 'redirection' => 0, 'limit_response_size' => 4096 ) );
-		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) && false !== stripos( (string) wp_remote_retrieve_body( $r ), 'Index of' ) ) { self::add( 'dir_listing', 'medium', __( 'Directory listing is on for the uploads folder', 'botvanguard' ), __( 'Anyone can browse the list of your uploaded files. Add “Options -Indexes” to .htaccess, or turn directory listing off on the server.', 'botvanguard' ), '' ); }
+		if ( ! is_wp_error( $r ) && 200 === (int) wp_remote_retrieve_response_code( $r ) && false !== stripos( (string) wp_remote_retrieve_body( $r ), 'Index of' ) ) { self::add( 'dir_listing', 'medium', __( 'Directory listing is on for the uploads folder', 'sidcraft-botvanguard' ), __( 'Anyone can browse the list of your uploaded files. Add “Options -Indexes” to .htaccess, or turn directory listing off on the server.', 'sidcraft-botvanguard' ), '' ); }
 		return true;
 	}
 
@@ -455,11 +455,11 @@ class Botvanguard_Scanner {
 		require_once ABSPATH . 'wp-admin/includes/update.php'; require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		wp_version_check( array(), true ); wp_update_plugins(); wp_update_themes();
 		$c = get_core_updates();
-		if ( is_array( $c ) && ! empty( $c[0] ) && 'upgrade' === $c[0]->response ) { self::add( 'update_core', 'high', sprintf( /* translators: %s: version */ __( 'WordPress %s is available', 'botvanguard' ), $c[0]->current ), __( 'Updates often fix security problems.', 'botvanguard' ), '', array( 'key' => 'core', 'link' => admin_url( 'update-core.php' ) ) ); }
+		if ( is_array( $c ) && ! empty( $c[0] ) && 'upgrade' === $c[0]->response ) { self::add( 'update_core', 'high', sprintf( /* translators: %s: version */ __( 'WordPress %s is available', 'sidcraft-botvanguard' ), $c[0]->current ), __( 'Updates often fix security problems.', 'sidcraft-botvanguard' ), '', array( 'key' => 'core', 'link' => admin_url( 'update-core.php' ) ) ); }
 		$pl = get_site_transient( 'update_plugins' ); $all = get_plugins();
-		foreach ( (array) ( $pl->response ?? array() ) as $file => $u ) { self::add( 'update_plugin', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” needs an update', 'botvanguard' ), $all[ $file ]['Name'] ?? $file ), sprintf( /* translators: 1: old version 2: new version */ __( 'You have %1$s, the latest is %2$s.', 'botvanguard' ), $all[ $file ]['Version'] ?? '?', $u->new_version ?? '?' ), '', array( 'key' => $file, 'link' => admin_url( 'plugins.php?plugin_status=upgrade' ) ) ); }
+		foreach ( (array) ( $pl->response ?? array() ) as $file => $u ) { self::add( 'update_plugin', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” needs an update', 'sidcraft-botvanguard' ), $all[ $file ]['Name'] ?? $file ), sprintf( /* translators: 1: old version 2: new version */ __( 'You have %1$s, the latest is %2$s.', 'sidcraft-botvanguard' ), $all[ $file ]['Version'] ?? '?', $u->new_version ?? '?' ), '', array( 'key' => $file, 'link' => admin_url( 'plugins.php?plugin_status=upgrade' ) ) ); }
 		$th = get_site_transient( 'update_themes' ); $themes = wp_get_themes();
-		foreach ( (array) ( $th->response ?? array() ) as $slug => $u ) { self::add( 'update_theme', 'medium', sprintf( /* translators: %s: theme */ __( 'The theme “%s” needs an update', 'botvanguard' ), isset( $themes[ $slug ] ) ? $themes[ $slug ]->get( 'Name' ) : $slug ), '', '', array( 'key' => $slug, 'link' => admin_url( 'themes.php' ) ) ); }
+		foreach ( (array) ( $th->response ?? array() ) as $slug => $u ) { self::add( 'update_theme', 'medium', sprintf( /* translators: %s: theme */ __( 'The theme “%s” needs an update', 'sidcraft-botvanguard' ), isset( $themes[ $slug ] ) ? $themes[ $slug ]->get( 'Name' ) : $slug ), '', '', array( 'key' => $slug, 'link' => admin_url( 'themes.php' ) ) ); }
 		return true;
 	}
 
@@ -468,8 +468,8 @@ class Botvanguard_Scanner {
 		$pl = array_values( self::wporg_slugs() ); $n = count( $pl );
 		for ( $i = (int) $st['cursor']; $i < $n; $i++ ) {
 			$p = $pl[ $i ]; $info = plugins_api( 'plugin_information', array( 'slug' => $p['slug'], 'fields' => array( 'sections' => false, 'last_updated' => true, 'short_description' => false, 'banners' => false, 'icons' => false, 'versions' => false, 'reviews' => false, 'contributors' => false, 'donate_link' => false, 'tags' => false, 'ratings' => false, 'active_installs' => false ) ) );
-			if ( is_wp_error( $info ) ) { if ( 'plugins_api_failed' === $info->get_error_code() && false !== stripos( $info->get_error_message(), 'not found' ) || false !== stripos( $info->get_error_message(), 'closed' ) ) { self::add( 'plugin_removed', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” was removed from WordPress.org', 'botvanguard' ), $p['name'] ), __( 'Plugins are usually closed for security problems or abandonment. Look for a replacement.', 'botvanguard' ), '', array( 'key' => $p['slug'] ) ); } }
-			elseif ( ! empty( $info->last_updated ) && strtotime( $info->last_updated ) && strtotime( $info->last_updated ) < time() - 2 * YEAR_IN_SECONDS ) { self::add( 'plugin_abandoned', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” has not been updated in over 2 years', 'botvanguard' ), $p['name'] ), sprintf( /* translators: %s: date */ __( 'Last update: %s. It may be abandoned and no longer receive security fixes.', 'botvanguard' ), gmdate( 'Y-m-d', strtotime( $info->last_updated ) ) ), '', array( 'key' => $p['slug'] ) ); }
+			if ( is_wp_error( $info ) ) { if ( 'plugins_api_failed' === $info->get_error_code() && false !== stripos( $info->get_error_message(), 'not found' ) || false !== stripos( $info->get_error_message(), 'closed' ) ) { self::add( 'plugin_removed', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” was removed from WordPress.org', 'sidcraft-botvanguard' ), $p['name'] ), __( 'Plugins are usually closed for security problems or abandonment. Look for a replacement.', 'sidcraft-botvanguard' ), '', array( 'key' => $p['slug'] ) ); } }
+			elseif ( ! empty( $info->last_updated ) && strtotime( $info->last_updated ) && strtotime( $info->last_updated ) < time() - 2 * YEAR_IN_SECONDS ) { self::add( 'plugin_abandoned', 'medium', sprintf( /* translators: %s: plugin */ __( 'The plugin “%s” has not been updated in over 2 years', 'sidcraft-botvanguard' ), $p['name'] ), sprintf( /* translators: %s: date */ __( 'Last update: %s. It may be abandoned and no longer receive security fixes.', 'sidcraft-botvanguard' ), gmdate( 'Y-m-d', strtotime( $info->last_updated ) ) ), '', array( 'key' => $p['slug'] ) ); }
 			if ( microtime( true ) >= $deadline ) { $st['cursor'] = $i + 1; $st['frac'] = ( $i + 1 ) / max( 1, $n ); return false; }
 		}
 		return true;
@@ -482,7 +482,7 @@ class Botvanguard_Scanner {
 		for ( $i = (int) $st['cursor']; $i < $n; $i++ ) {
 			$u = $users[ $i ]; $local = strstr( $u->user_email, '@', true );
 			$cand = array_unique( array_filter( array_merge( Botvanguard_Firewall::common_passwords(), array( $u->user_login, strtolower( $u->user_login ), $u->user_login . '123', $u->user_login . '1', $u->user_login . '!', $local, $site, $site1, $site1 . '123', $site1 . '1', 'welcome123', 'Password1', 'Password123', 'Passw0rd!', 'Admin123!' ) ) ) );
-			foreach ( $cand as $c ) { if ( wp_check_password( (string) $c, $u->user_pass, $u->ID ) ) { self::add( 'weak_password', 'critical', sprintf( /* translators: %s: user */ __( 'The user “%s” has a very weak password', 'botvanguard' ), $u->user_login ), __( 'This password is on the lists attackers try first. Change it now.', 'botvanguard' ), '', array( 'key' => 'user' . $u->ID, 'link' => admin_url( 'user-edit.php?user_id=' . $u->ID ) ) ); break; } }
+			foreach ( $cand as $c ) { if ( wp_check_password( (string) $c, $u->user_pass, $u->ID ) ) { self::add( 'weak_password', 'critical', sprintf( /* translators: %s: user */ __( 'The user “%s” has a very weak password', 'sidcraft-botvanguard' ), $u->user_login ), __( 'This password is on the lists attackers try first. Change it now.', 'sidcraft-botvanguard' ), '', array( 'key' => 'user' . $u->ID, 'link' => admin_url( 'user-edit.php?user_id=' . $u->ID ) ) ); break; } }
 			if ( microtime( true ) >= $deadline ) { $st['cursor'] = $i + 1; $st['frac'] = ( $i + 1 ) / max( 1, $n ); return false; }
 		}
 		return true;
@@ -491,8 +491,8 @@ class Botvanguard_Scanner {
 	// ---------- stage: server ----------
 	private static function st_system( &$st ) {
 		$free = @disk_free_space( ABSPATH ); $tot = @disk_total_space( ABSPATH );
-		if ( $free && $tot && ( $free < 200 * MB_IN_BYTES || $free / $tot < 0.03 ) ) { self::add( 'system', 'medium', __( 'Low disk space', 'botvanguard' ), sprintf( /* translators: %s: size */ __( 'Only %s is free. A full disk can break updates, backups and the database.', 'botvanguard' ), size_format( $free ) ), '', array( 'key' => 'disk' ) ); }
-		if ( version_compare( PHP_VERSION, '8.1', '<' ) ) { self::add( 'system', 'medium', sprintf( /* translators: %s: version */ __( 'PHP %s no longer gets security fixes', 'botvanguard' ), PHP_VERSION ), __( 'Ask your host to move the site to PHP 8.2 or newer.', 'botvanguard' ), '', array( 'key' => 'php' ) ); }
+		if ( $free && $tot && ( $free < 200 * MB_IN_BYTES || $free / $tot < 0.03 ) ) { self::add( 'system', 'medium', __( 'Low disk space', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: size */ __( 'Only %s is free. A full disk can break updates, backups and the database.', 'sidcraft-botvanguard' ), size_format( $free ) ), '', array( 'key' => 'disk' ) ); }
+		if ( version_compare( PHP_VERSION, '8.1', '<' ) ) { self::add( 'system', 'medium', sprintf( /* translators: %s: version */ __( 'PHP %s no longer gets security fixes', 'sidcraft-botvanguard' ), PHP_VERSION ), __( 'Ask your host to move the site to PHP 8.2 or newer.', 'sidcraft-botvanguard' ), '', array( 'key' => 'php' ) ); }
 		return true;
 	}
 
@@ -519,23 +519,23 @@ class Botvanguard_Scanner {
 	/** Why a file may not be taken away, or ''. */
 	public static function removal_block( $f ) {
 		$rel = $f['rel']; $base = basename( $rel );
-		if ( ! in_array( $f['type'], array( 'malware', 'upload_php', 'image_php', 'config_file', 'core_unknown', 'plugin_unknown' ), true ) || '' === $rel ) { return __( 'This file cannot be removed from here.', 'botvanguard' ); }
-		if ( 'wp-config.php' === $base ) { return __( 'wp-config.php cannot be removed from here. Open it and delete the bad code by hand, or restore it from a backup.', 'botvanguard' ); }
-		if ( 'core_unknown' !== $f['type'] && self::is_core_path( $rel ) ) { return __( 'This is a WordPress core file with bad code in it. Removing it would break the site. Use “Repair” on the matching “WordPress core file was modified” result to restore the official file.', 'botvanguard' ); }
+		if ( ! in_array( $f['type'], array( 'malware', 'upload_php', 'image_php', 'config_file', 'core_unknown', 'plugin_unknown' ), true ) || '' === $rel ) { return __( 'This file cannot be removed from here.', 'sidcraft-botvanguard' ); }
+		if ( 'wp-config.php' === $base ) { return __( 'wp-config.php cannot be removed from here. Open it and delete the bad code by hand, or restore it from a backup.', 'sidcraft-botvanguard' ); }
+		if ( 'core_unknown' !== $f['type'] && self::is_core_path( $rel ) ) { return __( 'This is a WordPress core file with bad code in it. Removing it would break the site. Use “Repair” on the matching “WordPress core file was modified” result to restore the official file.', 'sidcraft-botvanguard' ); }
 		return '';
 	}
 
 	/** Move a flagged file into the quarantine folder (it can be put back). Returns '' or an error. */
 	public static function quarantine_file( $id ) {
-		$f = self::findings(); if ( ! isset( $f[ $id ] ) ) { return __( 'Unknown result.', 'botvanguard' ); }
+		$f = self::findings(); if ( ! isset( $f[ $id ] ) ) { return __( 'Unknown result.', 'sidcraft-botvanguard' ); }
 		$why = self::removal_block( $f[ $id ] ); if ( '' !== $why ) { return $why; }
-		$abs = self::safe_path( $f[ $id ]['rel'] ); if ( '' === $abs ) { return __( 'The file is not there any more.', 'botvanguard' ); }
-		if ( ! Botvanguard_Lists::ensure_dir() ) { return __( 'The quarantine folder cannot be created (permissions).', 'botvanguard' ); }
+		$abs = self::safe_path( $f[ $id ]['rel'] ); if ( '' === $abs ) { return __( 'The file is not there any more.', 'sidcraft-botvanguard' ); }
+		if ( ! Botvanguard_Lists::ensure_dir() ) { return __( 'The quarantine folder cannot be created (permissions).', 'sidcraft-botvanguard' ); }
 		wp_mkdir_p( self::qdir() );
 		$qid = strtolower( wp_generate_password( 12, false ) ); $to = self::qdir() . $qid . '.q';
 		$ok = @rename( $abs, $to ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
 		if ( ! $ok && @copy( $abs, $to ) ) { wp_delete_file( $abs ); $ok = ! is_file( $abs ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.copy_copy
-		if ( ! $ok || is_file( $abs ) ) { return __( 'The file could not be moved (permissions).', 'botvanguard' ); }
+		if ( ! $ok || is_file( $abs ) ) { return __( 'The file could not be moved (permissions).', 'sidcraft-botvanguard' ); }
 		$q = self::quarantined(); $q[ $qid ] = array( 'rel' => $f[ $id ]['rel'], 'time' => time(), 'title' => $f[ $id ]['title'], 'size' => (int) @filesize( $to ) ); update_option( self::QUARANTINE, $q, false ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( (string) $f[ $id ]['rel'], '' ); return '';
 	}
@@ -556,13 +556,13 @@ class Botvanguard_Scanner {
 
 	/** Put a quarantined file back where it was. */
 	public static function restore_file( $qid ) {
-		$q = self::quarantined(); if ( ! isset( $q[ $qid ] ) ) { return __( 'Unknown file.', 'botvanguard' ); }
+		$q = self::quarantined(); if ( ! isset( $q[ $qid ] ) ) { return __( 'Unknown file.', 'sidcraft-botvanguard' ); }
 		$from = self::qdir() . $qid . '.q'; $root = realpath( ABSPATH ); $to = $root . '/' . $q[ $qid ]['rel'];
-		if ( ! is_file( $from ) ) { unset( $q[ $qid ] ); update_option( self::QUARANTINE, $q, false ); return __( 'The quarantined file is gone.', 'botvanguard' ); }
-		$dir = realpath( dirname( $to ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'The original folder does not exist any more.', 'botvanguard' ); }
-		if ( file_exists( $to ) ) { return __( 'A file already exists at the original place.', 'botvanguard' ); }
+		if ( ! is_file( $from ) ) { unset( $q[ $qid ] ); update_option( self::QUARANTINE, $q, false ); return __( 'The quarantined file is gone.', 'sidcraft-botvanguard' ); }
+		$dir = realpath( dirname( $to ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'The original folder does not exist any more.', 'sidcraft-botvanguard' ); }
+		if ( file_exists( $to ) ) { return __( 'A file already exists at the original place.', 'sidcraft-botvanguard' ); }
 		if ( ! @rename( $from, $to ) ) { // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- restoring a file to the place it was taken from
-			 return __( 'The file could not be moved back (permissions).', 'botvanguard' ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
+			 return __( 'The file could not be moved back (permissions).', 'sidcraft-botvanguard' ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
 		unset( $q[ $qid ] ); update_option( self::QUARANTINE, $q, false ); return '';
 	}
 
@@ -582,21 +582,21 @@ class Botvanguard_Scanner {
 
 	/** Replace a modified or missing core/plugin file with the official copy. Returns '' or an error. */
 	public static function repair_file( $id ) {
-		global $wp_version; $f = self::findings(); if ( ! isset( $f[ $id ] ) || empty( $f[ $id ]['extra']['repair'] ) ) { return __( 'This result cannot be repaired.', 'botvanguard' ); }
+		global $wp_version; $f = self::findings(); if ( ! isset( $f[ $id ] ) || empty( $f[ $id ]['extra']['repair'] ) ) { return __( 'This result cannot be repaired.', 'sidcraft-botvanguard' ); }
 		$e = $f[ $id ]['extra']; $rel = $f[ $id ]['rel'];
 		$url = 'core' === $e['repair'] ? 'https://core.svn.wordpress.org/tags/' . rawurlencode( $wp_version ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $rel ) ) ) : 'https://plugins.svn.wordpress.org/' . rawurlencode( $e['slug'] ) . '/tags/' . rawurlencode( $e['version'] ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $e['file'] ) ) );
 		$r = wp_safe_remote_get( $url, array( 'timeout' => 30, 'limit_response_size' => 20 * MB_IN_BYTES ) );
-		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return __( 'Could not download the official file.', 'botvanguard' ); }
+		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return __( 'Could not download the official file.', 'sidcraft-botvanguard' ); }
 		$body = wp_remote_retrieve_body( $r );
 		$root = realpath( ABSPATH ); $target = $root . '/' . $rel;
-		if ( false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) ) { return __( 'Invalid path.', 'botvanguard' ); }
+		if ( false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
 		// A missing file can sit in a folder that is missing too: find the nearest folder that exists, it must be inside the site.
 		$anc = dirname( $target ); while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc && strlen( $anc ) > strlen( $root ) ) { $anc = dirname( $anc ); }
-		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return __( 'Invalid path.', 'botvanguard' ); }
-		if ( ! is_dir( dirname( $target ) ) && ! wp_mkdir_p( dirname( $target ) ) ) { return __( 'The missing folder could not be created (permissions).', 'botvanguard' ); }
-		$dir = realpath( dirname( $target ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'botvanguard' ); }
+		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
+		if ( ! is_dir( dirname( $target ) ) && ! wp_mkdir_p( dirname( $target ) ) ) { return __( 'The missing folder could not be created (permissions).', 'sidcraft-botvanguard' ); }
+		$dir = realpath( dirname( $target ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
 		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
-		if ( ! $wp_filesystem || ! $wp_filesystem->put_contents( $dir . '/' . basename( $target ), $body, FS_CHMOD_FILE ) ) { return __( 'The file could not be written (permissions).', 'botvanguard' ); }
+		if ( ! $wp_filesystem || ! $wp_filesystem->put_contents( $dir . '/' . basename( $target ), $body, FS_CHMOD_FILE ) ) { return __( 'The file could not be written (permissions).', 'sidcraft-botvanguard' ); }
 		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( $rel, (string) md5( $body ) ); return '';
 	}
 }

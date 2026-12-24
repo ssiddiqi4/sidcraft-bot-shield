@@ -25,11 +25,11 @@ class Botvanguard_Cloak {
 	public static function profiles() {
 		$chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 		return array(
-			'browser'   => array( __( 'a normal browser', 'botvanguard' ), $chrome, '' ),
-			'google'    => array( __( 'a visitor from Google', 'botvanguard' ), $chrome, 'https://www.google.com/' ),
-			'mobile'    => array( __( 'a phone visitor from Google', 'botvanguard' ), 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', 'https://www.google.com/' ),
+			'browser'   => array( __( 'a normal browser', 'sidcraft-botvanguard' ), $chrome, '' ),
+			'google'    => array( __( 'a visitor from Google', 'sidcraft-botvanguard' ), $chrome, 'https://www.google.com/' ),
+			'mobile'    => array( __( 'a phone visitor from Google', 'sidcraft-botvanguard' ), 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', 'https://www.google.com/' ),
 			'googlebot' => array( 'Googlebot', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', '' ),
-			'ai'        => array( __( 'an AI crawler', 'botvanguard' ), 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)', '' ),
+			'ai'        => array( __( 'an AI crawler', 'sidcraft-botvanguard' ), 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)', '' ),
 		);
 	}
 
@@ -92,20 +92,20 @@ class Botvanguard_Cloak {
 		if ( $p['err'] || $ref['err'] ) { return $bad; }
 		if ( $p['redirect'] !== $ref['redirect'] && ( '' !== $p['redirect'] || '' !== $ref['redirect'] ) ) {
 			$to = '' !== $p['redirect'] ? $p['redirect'] : $ref['redirect'];
-			if ( '(own site)' !== $to ) { /* translators: 1: visitor type 2: host */ $bad[] = array( 'high', sprintf( __( 'Sent to another site (%2$s) as %1$s, but not as a normal browser.', 'botvanguard' ), $label, $to ) ); }
+			if ( '(own site)' !== $to ) { /* translators: 1: visitor type 2: host */ $bad[] = array( 'high', sprintf( __( 'Sent to another site (%2$s) as %1$s, but not as a normal browser.', 'sidcraft-botvanguard' ), $label, $to ) ); }
 		}
-		if ( $p['code'] !== $ref['code'] && ( $p['code'] >= 400 || $ref['code'] >= 400 ) && '' === $p['redirect'] && '' === $ref['redirect'] ) { /* translators: 1: visitor type 2: code 3: code */ $bad[] = array( 'medium', sprintf( __( 'Answer for %1$s is %2$d, for a normal browser %3$d. A firewall or cache rule can cause this too.', 'botvanguard' ), $label, $p['code'], $ref['code'] ) ); }
-		foreach ( array( 'a' => __( 'links', 'botvanguard' ), 'iframe' => __( 'frames', 'botvanguard' ), 'script' => __( 'scripts', 'botvanguard' ), 'form' => __( 'forms', 'botvanguard' ) ) as $t => $name ) {
+		if ( $p['code'] !== $ref['code'] && ( $p['code'] >= 400 || $ref['code'] >= 400 ) && '' === $p['redirect'] && '' === $ref['redirect'] ) { /* translators: 1: visitor type 2: code 3: code */ $bad[] = array( 'medium', sprintf( __( 'Answer for %1$s is %2$d, for a normal browser %3$d. A firewall or cache rule can cause this too.', 'sidcraft-botvanguard' ), $label, $p['code'], $ref['code'] ) ); }
+		foreach ( array( 'a' => __( 'links', 'sidcraft-botvanguard' ), 'iframe' => __( 'frames', 'sidcraft-botvanguard' ), 'script' => __( 'scripts', 'sidcraft-botvanguard' ), 'form' => __( 'forms', 'sidcraft-botvanguard' ) ) as $t => $name ) {
 			$extra = array_diff( array_keys( $p['hosts'][ $t ] ?? array() ), array_keys( $ref['hosts'][ $t ] ?? array() ) );
-			if ( $extra ) { /* translators: 1: visitor type 2: kind of item 3: hosts */ $bad[] = array( in_array( $t, array( 'iframe', 'script' ), true ) || count( $extra ) >= 3 ? 'high' : 'medium', sprintf( __( 'As %1$s the page has %2$s to sites a normal browser does not get: %3$s.', 'botvanguard' ), $label, $name, implode( ', ', array_slice( $extra, 0, 5 ) ) ) ); }
+			if ( $extra ) { /* translators: 1: visitor type 2: kind of item 3: hosts */ $bad[] = array( in_array( $t, array( 'iframe', 'script' ), true ) || count( $extra ) >= 3 ? 'high' : 'medium', sprintf( __( 'As %1$s the page has %2$s to sites a normal browser does not get: %3$s.', 'sidcraft-botvanguard' ), $label, $name, implode( ', ', array_slice( $extra, 0, 5 ) ) ) ); }
 		}
 		$jr = array_diff( array_keys( $p['jsredir'] ), array_keys( $ref['jsredir'] ) );
-		if ( $jr ) { /* translators: 1: visitor type 2: hosts */ $bad[] = array( 'high', sprintf( __( 'As %1$s the page redirects with a script to: %2$s.', 'botvanguard' ), $label, implode( ', ', array_slice( $jr, 0, 3 ) ) ) ); }
+		if ( $jr ) { /* translators: 1: visitor type 2: hosts */ $bad[] = array( 'high', sprintf( __( 'As %1$s the page redirects with a script to: %2$s.', 'sidcraft-botvanguard' ), $label, implode( ', ', array_slice( $jr, 0, 3 ) ) ) ); }
 		$jr2 = array_diff( array_keys( $ref['jsredir'] ), array_keys( $p['jsredir'] ) );
-		if ( $jr2 && in_array( $pkey, array( 'googlebot', 'ai' ), true ) ) { /* translators: 1: hosts 2: visitor type */ $bad[] = array( 'high', sprintf( __( 'Normal visitors are redirected with a script to %1$s, but %2$s is not. That hides it from search engines.', 'botvanguard' ), implode( ', ', array_slice( $jr2, 0, 3 ) ), $label ) ); }
-		if ( $p['title'] !== $ref['title'] && '' !== $p['title'] && '' !== $ref['title'] && in_array( $pkey, array( 'googlebot', 'ai' ), true ) ) { /* translators: 1: visitor type 2: title */ $bad[] = array( 'high', sprintf( __( 'The page title for %1$s is different from the one visitors see: “%2$s”.', 'botvanguard' ), $label, function_exists( 'mb_substr' ) ? mb_substr( $p['title'], 0, 80 ) : substr( $p['title'], 0, 80 ) ) ); }
+		if ( $jr2 && in_array( $pkey, array( 'googlebot', 'ai' ), true ) ) { /* translators: 1: hosts 2: visitor type */ $bad[] = array( 'high', sprintf( __( 'Normal visitors are redirected with a script to %1$s, but %2$s is not. That hides it from search engines.', 'sidcraft-botvanguard' ), implode( ', ', array_slice( $jr2, 0, 3 ) ), $label ) ); }
+		if ( $p['title'] !== $ref['title'] && '' !== $p['title'] && '' !== $ref['title'] && in_array( $pkey, array( 'googlebot', 'ai' ), true ) ) { /* translators: 1: visitor type 2: title */ $bad[] = array( 'high', sprintf( __( 'The page title for %1$s is different from the one visitors see: “%2$s”.', 'sidcraft-botvanguard' ), $label, function_exists( 'mb_substr' ) ? mb_substr( $p['title'], 0, 80 ) : substr( $p['title'], 0, 80 ) ) ); }
 		$a = max( 1, $ref['text'] ); $b = max( 1, $p['text'] );
-		if ( abs( $a - $b ) > 2500 && min( $a, $b ) / max( $a, $b ) < 0.5 ) { /* translators: 1: visitor type 2: characters 3: characters */ $bad[] = array( 'medium', sprintf( __( 'As %1$s the page has %2$d characters of text, as a normal browser %3$d.', 'botvanguard' ), $label, $b, $a ) ); }
+		if ( abs( $a - $b ) > 2500 && min( $a, $b ) / max( $a, $b ) < 0.5 ) { /* translators: 1: visitor type 2: characters 3: characters */ $bad[] = array( 'medium', sprintf( __( 'As %1$s the page has %2$d characters of text, as a normal browser %3$d.', 'sidcraft-botvanguard' ), $label, $b, $a ) ); }
 		return $bad;
 	}
 
@@ -115,7 +115,7 @@ class Botvanguard_Cloak {
 		foreach ( $prof as $k => $p ) { $sum[ $k ] = self::summarize( self::fetch( $url, $p ) ); if ( $sum[ $k ]['err'] ) { $err = $sum[ $k ]['err']; } }
 		if ( $sum['browser']['err'] ) { return array( array(), $sum['browser']['err'] ); }
 		foreach ( $sum as $k => $s ) {
-			if ( $s['hidden'] >= 3 ) { /* translators: 1: visitor type 2: number */ $issues[] = array( 'high', sprintf( __( 'As %1$s the page has %2$d links to other sites inside hidden elements.', 'botvanguard' ), $prof[ $k ][0], $s['hidden'] ) ); }
+			if ( $s['hidden'] >= 3 ) { /* translators: 1: visitor type 2: number */ $issues[] = array( 'high', sprintf( __( 'As %1$s the page has %2$d links to other sites inside hidden elements.', 'sidcraft-botvanguard' ), $prof[ $k ][0], $s['hidden'] ) ); }
 			if ( 'browser' !== $k ) { foreach ( self::compare( $sum['browser'], $s, $k, $prof[ $k ][0] ) as $i ) { $issues[] = $i; } }
 		}
 		$seen = array(); $out = array(); foreach ( $issues as $i ) { if ( ! isset( $seen[ $i[1] ] ) ) { $seen[ $i[1] ] = 1; $out[] = $i; } }
@@ -146,12 +146,12 @@ class Botvanguard_Cloak {
 		$n = 0; $high = 0; $lines = array();
 		foreach ( $res as $url => $r ) { foreach ( $r['issues'] as $i ) { $n++; if ( 'high' === $i[0] ) { $high++; } $lines[] = $url . "\n   " . strtoupper( $i[0] ) . ': ' . $i[1]; } }
 		update_option( self::RESULT, array( 'time' => time(), 'res' => $res, 'n' => $n, 'high' => $high ), false );
-		if ( $n ) { Botvanguard_Activity::log( 'cloak', sprintf( /* translators: 1: number of differences 2: number of serious ones */ __( '%1$d differences, %2$d serious', 'botvanguard' ), $n, $high ) ); }
+		if ( $n ) { Botvanguard_Activity::log( 'cloak', sprintf( /* translators: 1: number of differences 2: number of serious ones */ __( '%1$d differences, %2$d serious', 'sidcraft-botvanguard' ), $n, $high ) ); }
 		if ( $n && Botvanguard_Hardening::get( 'cloak_alert' ) ) {
 			$sig = md5( implode( '|', $lines ) ); if ( (string) get_option( 'botvanguard_cloak_sent', '' ) === $sig ) { return; }
 			update_option( 'botvanguard_cloak_sent', $sig, false );
-			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Your pages look different to visitors, search engines or crawlers', 'botvanguard' ),
-				__( "Sidcraft BotVanguard opened some of your pages as a normal browser, as a visitor from Google, on a phone, as Googlebot and as an AI crawler, and the answers were not the same. A hacked site often does this to hide spam and redirects from you.\n\n", 'botvanguard' ) . implode( "\n", array_slice( $lines, 0, 15 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-response' ) );
+			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Your pages look different to visitors, search engines or crawlers', 'sidcraft-botvanguard' ),
+				__( "Sidcraft BotVanguard opened some of your pages as a normal browser, as a visitor from Google, on a phone, as Googlebot and as an AI crawler, and the answers were not the same. A hacked site often does this to hide spam and redirects from you.\n\n", 'sidcraft-botvanguard' ) . implode( "\n", array_slice( $lines, 0, 15 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-response' ) );
 		}
 		if ( ! $n ) { delete_option( 'botvanguard_cloak_sent' ); }
 	}
@@ -161,21 +161,21 @@ class Botvanguard_Cloak {
 	/** The box on the Response screen. $btn draws a button. */
 	public static function box( $btn ) {
 		$r = self::result(); $on = (bool) Botvanguard_Hardening::get( 'cloak_on' );
-		echo '<p>' . esc_html__( 'Opens your home page and a few posts and pages as a normal browser, as a visitor from Google, on a phone, as Googlebot and as an AI crawler, and compares the answers. Cloaked spam and redirects show up as differences. It cannot see what only search engines are shown from other places on the web, and a cache or firewall can cause a few harmless differences.', 'botvanguard' ) . '</p>';
-		if ( ! $on ) { echo '<p><em>' . esc_html__( 'The daily check is off. You can turn it on in the Hardening tab, or run it by hand here.', 'botvanguard' ) . '</em></p>'; }
-		if ( self::running() ) { echo '<p>' . esc_html__( 'A check is running in the background. Refresh in a minute.', 'botvanguard' ) . '</p>'; }
-		if ( ! $r ) { echo '<p>' . esc_html__( 'No check has finished yet.', 'botvanguard' ) . '</p>'; }
+		echo '<p>' . esc_html__( 'Opens your home page and a few posts and pages as a normal browser, as a visitor from Google, on a phone, as Googlebot and as an AI crawler, and compares the answers. Cloaked spam and redirects show up as differences. It cannot see what only search engines are shown from other places on the web, and a cache or firewall can cause a few harmless differences.', 'sidcraft-botvanguard' ) . '</p>';
+		if ( ! $on ) { echo '<p><em>' . esc_html__( 'The daily check is off. You can turn it on in the Hardening tab, or run it by hand here.', 'sidcraft-botvanguard' ) . '</em></p>'; }
+		if ( self::running() ) { echo '<p>' . esc_html__( 'A check is running in the background. Refresh in a minute.', 'sidcraft-botvanguard' ) . '</p>'; }
+		if ( ! $r ) { echo '<p>' . esc_html__( 'No check has finished yet.', 'sidcraft-botvanguard' ) . '</p>'; }
 		else {
 			/* translators: %s: time ago */
-			echo '<p class="description">' . esc_html( sprintf( __( 'Last check %s ago.', 'botvanguard' ), human_time_diff( (int) $r['time'] ) ) ) . '</p>';
-			if ( empty( $r['n'] ) ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'Every visitor type got the same page.', 'botvanguard' ) . '</strong></p>'; }
+			echo '<p class="description">' . esc_html( sprintf( __( 'Last check %s ago.', 'sidcraft-botvanguard' ), human_time_diff( (int) $r['time'] ) ) ) . '</p>';
+			if ( empty( $r['n'] ) ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'Every visitor type got the same page.', 'sidcraft-botvanguard' ) . '</strong></p>'; }
 			foreach ( (array) $r['res'] as $url => $x ) {
 				if ( ! $x['issues'] && ! $x['err'] ) { continue; }
 				echo '<p style="margin-bottom:2px"><strong>' . esc_html( preg_replace( '#^https?://#', '', $url ) ) . '</strong></p>';
-				if ( $x['err'] ) { echo '<p style="margin:0 0 6px" class="description">' . esc_html( sprintf( /* translators: %s: error */ __( 'Could not be opened: %s', 'botvanguard' ), $x['err'] ) ) . '</p>'; }
+				if ( $x['err'] ) { echo '<p style="margin:0 0 6px" class="description">' . esc_html( sprintf( /* translators: %s: error */ __( 'Could not be opened: %s', 'sidcraft-botvanguard' ), $x['err'] ) ) . '</p>'; }
 				foreach ( $x['issues'] as $i ) { echo '<p style="margin:0 0 4px;padding-left:10px;border-left:4px solid ' . ( 'high' === $i[0] ? '#d63638' : '#dba617' ) . '">' . esc_html( $i[1] ) . '</p>'; }
 			}
 		}
-		$btn( 'cloak_run', __( 'Check now', 'botvanguard' ) );
+		$btn( 'cloak_run', __( 'Check now', 'sidcraft-botvanguard' ) );
 	}
 }

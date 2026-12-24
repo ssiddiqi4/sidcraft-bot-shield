@@ -42,11 +42,11 @@ class Botvanguard_Alert {
 	/** Send a test message to every channel. Returns a short report for the screen. */
 	public static function test() {
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-		$ok = self::send( '[' . $site . '] ' . __( 'Test alert', 'botvanguard' ), __( 'This is a test alert from Sidcraft BotVanguard. If you can read it, this channel works.', 'botvanguard' ) );
+		$ok = self::send( '[' . $site . '] ' . __( 'Test alert', 'sidcraft-botvanguard' ), __( 'This is a test alert from Sidcraft BotVanguard. If you can read it, this channel works.', 'sidcraft-botvanguard' ) );
 		$parts = array();
 		/* translators: %s: email addresses */
-		$parts[] = sprintf( __( 'Email sent to: %s', 'botvanguard' ), implode( ', ', self::recipients() ) ) . ( $ok ? '' : ' ' . __( '(the mail system reported a problem)', 'botvanguard' ) );
-		if ( '' !== self::webhook() ) { $parts[] = __( 'Webhook post sent.', 'botvanguard' ); }
+		$parts[] = sprintf( __( 'Email sent to: %s', 'sidcraft-botvanguard' ), implode( ', ', self::recipients() ) ) . ( $ok ? '' : ' ' . __( '(the mail system reported a problem)', 'sidcraft-botvanguard' ) );
+		if ( '' !== self::webhook() ) { $parts[] = __( 'Webhook post sent.', 'sidcraft-botvanguard' ); }
 		return implode( ' ', $parts );
 	}
 }

@@ -32,19 +32,19 @@ class Botvanguard_Notify {
 	public static function send( $ip, $reason, $seconds, $time ) {
 		$host = self::host( $ip ); if ( '' !== $host ) { Botvanguard_Bans::set_host( $ip, $host ); }
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-		$until = $seconds > 0 ? sprintf( /* translators: %s: date */ __( 'until %s', 'botvanguard' ), wp_date( 'Y-m-d H:i', $time + $seconds ) ) : __( 'permanently', 'botvanguard' );
+		$until = $seconds > 0 ? sprintf( /* translators: %s: date */ __( 'until %s', 'sidcraft-botvanguard' ), wp_date( 'Y-m-d H:i', $time + $seconds ) ) : __( 'permanently', 'sidcraft-botvanguard' );
 		$unblock = add_query_arg( array( 'action' => 'sidcraft_botshield_unban_mail', 'ip' => rawurlencode( $ip ), 'sig' => self::sign( 'unban|' . $ip ) ), admin_url( 'admin-post.php' ) );
 		$skip = (int) get_transient( 'sbs_mailskip' ); if ( $skip ) { delete_transient( 'sbs_mailskip' ); }
-		$body = sprintf( /* translators: %s: site */ __( "Sidcraft BotVanguard blocked a visitor on %s.", 'botvanguard' ), $site ) . "\n\n"
-			. __( 'IP address:', 'botvanguard' ) . ' ' . $ip . "\n"
-			. __( 'Host name:', 'botvanguard' ) . ' ' . ( '' !== $host ? $host : __( '(none found)', 'botvanguard' ) ) . "\n"
-			. __( 'Reason:', 'botvanguard' ) . ' ' . $reason . "\n"
-			. __( 'Blocked:', 'botvanguard' ) . ' ' . $until . "\n"
-			. __( 'Time:', 'botvanguard' ) . ' ' . wp_date( 'Y-m-d H:i:s', $time ) . "\n\n"
-			. __( 'Blocked by mistake? Unblock this address (you must be logged in as an administrator):', 'botvanguard' ) . "\n" . $unblock . "\n\n"
-			. __( 'All blocked addresses:', 'botvanguard' ) . "\n" . admin_url( 'admin.php?page=botvanguard&tab=firewall' ) . "\n"
-			. ( $skip ? "\n" . sprintf( /* translators: %d: number */ __( '%d other block(s) were not emailed because of the hourly limit.', 'botvanguard' ), $skip ) . "\n" : '' );
-		Botvanguard_Mailer::send( self::to(), sprintf( /* translators: 1: site 2: IP */ __( '[%1$s] Blocked %2$s', 'botvanguard' ), $site, $ip ), $body );
+		$body = sprintf( /* translators: %s: site */ __( "Sidcraft BotVanguard blocked a visitor on %s.", 'sidcraft-botvanguard' ), $site ) . "\n\n"
+			. __( 'IP address:', 'sidcraft-botvanguard' ) . ' ' . $ip . "\n"
+			. __( 'Host name:', 'sidcraft-botvanguard' ) . ' ' . ( '' !== $host ? $host : __( '(none found)', 'sidcraft-botvanguard' ) ) . "\n"
+			. __( 'Reason:', 'sidcraft-botvanguard' ) . ' ' . $reason . "\n"
+			. __( 'Blocked:', 'sidcraft-botvanguard' ) . ' ' . $until . "\n"
+			. __( 'Time:', 'sidcraft-botvanguard' ) . ' ' . wp_date( 'Y-m-d H:i:s', $time ) . "\n\n"
+			. __( 'Blocked by mistake? Unblock this address (you must be logged in as an administrator):', 'sidcraft-botvanguard' ) . "\n" . $unblock . "\n\n"
+			. __( 'All blocked addresses:', 'sidcraft-botvanguard' ) . "\n" . admin_url( 'admin.php?page=botvanguard&tab=firewall' ) . "\n"
+			. ( $skip ? "\n" . sprintf( /* translators: %d: number */ __( '%d other block(s) were not emailed because of the hourly limit.', 'sidcraft-botvanguard' ), $skip ) . "\n" : '' );
+		Botvanguard_Mailer::send( self::to(), sprintf( /* translators: 1: site 2: IP */ __( '[%1$s] Blocked %2$s', 'sidcraft-botvanguard' ), $site, $ip ), $body );
 	}
 
 	// ---------- unlock links ----------
@@ -65,6 +65,6 @@ class Botvanguard_Notify {
 		$k = 'sbs_unlockreq_' . md5( $ip ); if ( get_transient( $k ) ) { return; }
 		set_transient( $k, 1, 10 * MINUTE_IN_SECONDS );
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-		Botvanguard_Mailer::send( self::to(), sprintf( /* translators: %s: site */ __( '[%s] Someone asked to be unblocked', 'botvanguard' ), $site ), sprintf( /* translators: 1: IP 2: link */ __( "The address %1\$s is blocked on your site and asked for an unlock link.\n\nIf this is you or someone you trust, open this link within an hour to unblock the address and keep it unblocked for a week:\n%2\$s\n\nIf you do not know who this is, ignore this email.", 'botvanguard' ), $ip, self::unlock_link( $ip ) ) );
+		Botvanguard_Mailer::send( self::to(), sprintf( /* translators: %s: site */ __( '[%s] Someone asked to be unblocked', 'sidcraft-botvanguard' ), $site ), sprintf( /* translators: 1: IP 2: link */ __( "The address %1\$s is blocked on your site and asked for an unlock link.\n\nIf this is you or someone you trust, open this link within an hour to unblock the address and keep it unblocked for a week:\n%2\$s\n\nIf you do not know who this is, ignore this email.", 'sidcraft-botvanguard' ), $ip, self::unlock_link( $ip ) ) );
 	}
 }

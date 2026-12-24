@@ -50,7 +50,7 @@ class Botvanguard_Firewall {
 
 	private static function deny( $reason, $status = 403, $retry = 0 ) {
 		Botvanguard_Guard::send_headers( $status, array_merge( array( 'X-Robots-Tag: noindex, nofollow' ), $retry ? array( 'Retry-After: ' . (int) $retry ) : array(), array( 'Content-Type: text/plain; charset=UTF-8' ) ) );
-		echo esc_html( 429 === $status ? __( 'Too many requests. Please slow down.', 'botvanguard' ) : __( 'Blocked by the Sidcraft BotVanguard firewall.', 'botvanguard' ) );
+		echo esc_html( 429 === $status ? __( 'Too many requests. Please slow down.', 'sidcraft-botvanguard' ) : __( 'Blocked by the Sidcraft BotVanguard firewall.', 'sidcraft-botvanguard' ) );
 		exit;
 	}
 
@@ -118,7 +118,7 @@ class Botvanguard_Firewall {
 		$ip = self::ip(); if ( '' === $ip || self::trusted( $ip ) ) { return; }
 		$s = Botvanguard_FwSettings::all();
 		if ( $s['user_on'] && '' !== (string) $username && ! username_exists( (string) $username ) && ! email_exists( (string) $username ) && self::window_hit( 'sbs_uu_', $ip, (int) $s['user_attempts'], (int) $s['user_minutes'] ) ) {
-			Botvanguard_Bans::add( $ip, (int) $s['user_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d logins with user names that do not exist in %2$d minutes', 'botvanguard' ), (int) $s['user_attempts'], (int) $s['user_minutes'] ), 'url' );
+			Botvanguard_Bans::add( $ip, (int) $s['user_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d logins with user names that do not exist in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['user_attempts'], (int) $s['user_minutes'] ), 'url' );
 			Botvanguard_Log::add( 'block', 'brute_invalid', $ip, self::ua(), self::path() );
 			return;
 		}
@@ -170,7 +170,7 @@ class Botvanguard_Firewall {
 	private static function probe_count( $s, $ip ) {
 		if ( ! self::window_hit( 'sbs_pr_', $ip, (int) $s['probe_attempts'], (int) $s['probe_minutes'] ) ) { return; }
 		Botvanguard_Log::add( 'block', 'brute_probe', $ip, self::ua(), self::path() );
-		Botvanguard_Bans::add( $ip, (int) $s['probe_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d visits to login or register pages in %2$d minutes', 'botvanguard' ), (int) $s['probe_attempts'], (int) $s['probe_minutes'] ), 'url' );
+		Botvanguard_Bans::add( $ip, (int) $s['probe_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d visits to login or register pages in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['probe_attempts'], (int) $s['probe_minutes'] ), 'url' );
 		Botvanguard_Guard::banned_page( $ip );
 	}
 
@@ -186,7 +186,7 @@ class Botvanguard_Firewall {
 	/** Same message for a wrong user name and a wrong password, so that user names cannot be guessed. */
 	public static function generic_error( $user ) {
 		if ( is_wp_error( $user ) && array_intersect( array( 'invalid_username', 'invalid_email', 'incorrect_password' ), $user->get_error_codes() ) ) {
-			return new WP_Error( 'authentication_failed', __( '<strong>Error:</strong> the user name or password is not correct.', 'botvanguard' ) );
+			return new WP_Error( 'authentication_failed', __( '<strong>Error:</strong> the user name or password is not correct.', 'sidcraft-botvanguard' ) );
 		}
 		return $user;
 	}
@@ -198,15 +198,15 @@ class Botvanguard_Firewall {
 
 	/** Why a password is too weak, or '' when it is fine. */
 	public static function weak_reason( $pw, $login = '', $email = '' ) {
-		if ( strlen( $pw ) < 12 ) { return __( 'use at least 12 characters', 'botvanguard' ); }
+		if ( strlen( $pw ) < 12 ) { return __( 'use at least 12 characters', 'sidcraft-botvanguard' ); }
 		$l = strtolower( $pw );
-		foreach ( self::common_passwords() as $c ) { if ( strlen( $c ) >= 4 && false !== strpos( $l, $c ) && strlen( $pw ) < strlen( $c ) + 8 ) { return __( 'do not use a common password', 'botvanguard' ); } }
-		if ( '' !== $login && false !== strpos( $l, strtolower( $login ) ) && strlen( $login ) >= 4 ) { return __( 'do not include your user name', 'botvanguard' ); }
+		foreach ( self::common_passwords() as $c ) { if ( strlen( $c ) >= 4 && false !== strpos( $l, $c ) && strlen( $pw ) < strlen( $c ) + 8 ) { return __( 'do not use a common password', 'sidcraft-botvanguard' ); } }
+		if ( '' !== $login && false !== strpos( $l, strtolower( $login ) ) && strlen( $login ) >= 4 ) { return __( 'do not include your user name', 'sidcraft-botvanguard' ); }
 		$local = '' !== $email ? strtolower( strstr( $email, '@', true ) ) : '';
-		if ( strlen( $local ) >= 4 && false !== strpos( $l, $local ) ) { return __( 'do not include your email name', 'botvanguard' ); }
+		if ( strlen( $local ) >= 4 && false !== strpos( $l, $local ) ) { return __( 'do not include your email name', 'sidcraft-botvanguard' ); }
 		$classes = (int) preg_match( '/[a-z]/', $pw ) + (int) preg_match( '/[A-Z]/', $pw ) + (int) preg_match( '/\d/', $pw ) + (int) preg_match( '/[^A-Za-z0-9]/', $pw );
-		if ( $classes < 3 ) { return __( 'mix upper and lower case letters, numbers and symbols', 'botvanguard' ); }
-		if ( preg_match( '/^(.)\1+$/', $pw ) ) { return __( 'do not repeat one character', 'botvanguard' ); }
+		if ( $classes < 3 ) { return __( 'mix upper and lower case letters, numbers and symbols', 'sidcraft-botvanguard' ); }
+		if ( preg_match( '/^(.)\1+$/', $pw ) ) { return __( 'do not repeat one character', 'sidcraft-botvanguard' ); }
 		return '';
 	}
 
@@ -220,16 +220,16 @@ class Botvanguard_Firewall {
 		$roles = isset( $user->role ) && '' !== $user->role ? array( $user->role ) : ( ! empty( $user->ID ) ? (array) get_userdata( $user->ID )->roles : array() );
 		if ( ! self::needs_strong( $roles ) ) { return; }
 		$why = self::weak_reason( (string) $user->user_pass, (string) ( $user->user_login ?? '' ), (string) ( $user->user_email ?? '' ) );
-		if ( '' !== $why ) { $errors->add( 'sbs_weak_pw', sprintf( /* translators: %s: advice */ __( '<strong>Error:</strong> this password is too weak: %s.', 'botvanguard' ), $why ) ); }
-		elseif ( Botvanguard_FwSettings::get( 'breached_pw' ) && self::breached( (string) $user->user_pass ) ) { $errors->add( 'sbs_breached_pw', __( '<strong>Error:</strong> this password appeared in a known data breach. Choose another one.', 'botvanguard' ) ); }
+		if ( '' !== $why ) { $errors->add( 'sbs_weak_pw', sprintf( /* translators: %s: advice */ __( '<strong>Error:</strong> this password is too weak: %s.', 'sidcraft-botvanguard' ), $why ) ); }
+		elseif ( Botvanguard_FwSettings::get( 'breached_pw' ) && self::breached( (string) $user->user_pass ) ) { $errors->add( 'sbs_breached_pw', __( '<strong>Error:</strong> this password appeared in a known data breach. Choose another one.', 'sidcraft-botvanguard' ) ); }
 	}
 
 	public static function check_reset_pw( $errors, $user ) {
 		$pw = isset( $_POST['pass1'] ) ? (string) wp_unslash( $_POST['pass1'] ) : '';
 		if ( '' === $pw || ! $user || ! self::needs_strong( $user->roles ) ) { return; }
 		$why = self::weak_reason( $pw, $user->user_login, $user->user_email );
-		if ( '' !== $why ) { $errors->add( 'sbs_weak_pw', sprintf( /* translators: %s: advice */ __( '<strong>Error:</strong> this password is too weak: %s.', 'botvanguard' ), $why ) ); }
-		elseif ( Botvanguard_FwSettings::get( 'breached_pw' ) && self::breached( $pw ) ) { $errors->add( 'sbs_breached_pw', __( '<strong>Error:</strong> this password appeared in a known data breach. Choose another one.', 'botvanguard' ) ); }
+		if ( '' !== $why ) { $errors->add( 'sbs_weak_pw', sprintf( /* translators: %s: advice */ __( '<strong>Error:</strong> this password is too weak: %s.', 'sidcraft-botvanguard' ), $why ) ); }
+		elseif ( Botvanguard_FwSettings::get( 'breached_pw' ) && self::breached( $pw ) ) { $errors->add( 'sbs_breached_pw', __( '<strong>Error:</strong> this password appeared in a known data breach. Choose another one.', 'sidcraft-botvanguard' ) ); }
 	}
 
 	/** Has this password appeared in a breach? Only the first 5 characters of its SHA-1 hash leave the site. Fails open. */
@@ -249,7 +249,7 @@ class Botvanguard_Firewall {
 	public static function breached_login( $user, $password ) {
 		if ( is_wp_error( $user ) || ! $user instanceof WP_User || ! user_can( $user, 'manage_options' ) || '' === (string) $password ) { return $user; }
 		if ( wp_check_password( $password, $user->user_pass, $user->ID ) && self::breached( (string) $password ) ) {
-			return new WP_Error( 'sbs_breached', sprintf( /* translators: %s: link */ __( '<strong>Error:</strong> your password appeared in a known data breach, so it cannot be used. Please %s.', 'botvanguard' ), '<a href="' . esc_url( wp_lostpassword_url() ) . '">' . esc_html__( 'reset it', 'botvanguard' ) . '</a>' ) );
+			return new WP_Error( 'sbs_breached', sprintf( /* translators: %s: link */ __( '<strong>Error:</strong> your password appeared in a known data breach, so it cannot be used. Please %s.', 'sidcraft-botvanguard' ), '<a href="' . esc_url( wp_lostpassword_url() ) . '">' . esc_html__( 'reset it', 'sidcraft-botvanguard' ) . '</a>' ) );
 		}
 		return $user;
 	}
@@ -292,7 +292,7 @@ class Botvanguard_Firewall {
 		if ( 200 !== $code || ! isset( $j['data']['abuseConfidenceScore'] ) ) {
 			if ( 429 === $code ) { set_transient( 'sbs_ab_pause', 1, HOUR_IN_SECONDS ); }
 			/* translators: %d: HTTP status code */
-			update_option( 'sidcraft_botshield_ab_err', 429 === $code ? __( 'AbuseIPDB says the daily number of checks is used up.', 'botvanguard' ) : sprintf( __( 'AbuseIPDB answered with code %d. Check the API key.', 'botvanguard' ), $code ), false );
+			update_option( 'sidcraft_botshield_ab_err', 429 === $code ? __( 'AbuseIPDB says the daily number of checks is used up.', 'sidcraft-botvanguard' ) : sprintf( __( 'AbuseIPDB answered with code %d. Check the API key.', 'sidcraft-botvanguard' ), $code ), false );
 			set_transient( $ck, -1, 10 * MINUTE_IN_SECONDS ); return -1;
 		}
 		delete_option( 'sidcraft_botshield_ab_err' );
@@ -345,7 +345,7 @@ class Botvanguard_Firewall {
 		if ( '' === $hit ) { return; }
 		Botvanguard_Log::add( 'block', 'forbidden_name', $ip, $ua, $path );
 		/* translators: %s: the forbidden name that was requested */
-		Botvanguard_Bans::add( $ip, (int) $s['fb_days'] * DAY_IN_SECONDS, sprintf( __( 'Asked for forbidden name: %s', 'botvanguard' ), $hit ), 'fb' );
+		Botvanguard_Bans::add( $ip, (int) $s['fb_days'] * DAY_IN_SECONDS, sprintf( __( 'Asked for forbidden name: %s', 'sidcraft-botvanguard' ), $hit ), 'fb' );
 		self::deny( 'forbidden' );
 	}
 
@@ -360,7 +360,7 @@ class Botvanguard_Firewall {
 		if ( Botvanguard_Counter::hit( $k, (int) $s['nf_minutes'] * MINUTE_IN_SECONDS ) >= (int) $s['nf_count'] ) {
 			Botvanguard_Counter::reset( $k );
 			Botvanguard_Log::add( 'block', 'rate_404', $ip, $ua, $path );
-			Botvanguard_Bans::add( $ip, (int) $s['nf_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d missing pages in %2$d minutes', 'botvanguard' ), (int) $s['nf_count'], (int) $s['nf_minutes'] ), 'nf' );
+			Botvanguard_Bans::add( $ip, (int) $s['nf_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d missing pages in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['nf_count'], (int) $s['nf_minutes'] ), 'nf' );
 			self::deny( 'rate' );
 		}
 	}
@@ -426,9 +426,9 @@ class Botvanguard_Firewall {
 		$fs = self::fs();
 		if ( $fs && $fs->put_contents( $path, $content, 0644 ) && self::read_file( $path ) === $content ) { return ''; }
 		$ok = file_exists( $path ) ? is_writable( $path ) : is_writable( dirname( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
-		if ( ! $ok ) { return sprintf( /* translators: %s: file name */ __( '%s cannot be written by WordPress (file permissions).', 'botvanguard' ), basename( $path ) ); }
-		if ( false === file_put_contents( $path, $content ) ) { return sprintf( /* translators: %s: file name */ __( '%s could not be written.', 'botvanguard' ), basename( $path ) ); }
-		return self::read_file( $path ) === $content ? '' : sprintf( /* translators: %s: file name */ __( '%s was written but the change did not stay (the host may manage this file).', 'botvanguard' ), basename( $path ) );
+		if ( ! $ok ) { return sprintf( /* translators: %s: file name */ __( '%s cannot be written by WordPress (file permissions).', 'sidcraft-botvanguard' ), basename( $path ) ); }
+		if ( false === file_put_contents( $path, $content ) ) { return sprintf( /* translators: %s: file name */ __( '%s could not be written.', 'sidcraft-botvanguard' ), basename( $path ) ); }
+		return self::read_file( $path ) === $content ? '' : sprintf( /* translators: %s: file name */ __( '%s was written but the change did not stay (the host may manage this file).', 'sidcraft-botvanguard' ), basename( $path ) );
 	}
 
 	/** The exact lines to add by hand: array( ini, htaccess ). */
@@ -449,22 +449,22 @@ class Botvanguard_Firewall {
 	}
 
 	private static function ext_enable_run() {
-		if ( ! Botvanguard_Lists::ensure_dir() ) { return __( 'The folder wp-content/uploads/sidcraft-bot-shield cannot be created or written.', 'botvanguard' ); }
+		if ( ! Botvanguard_Lists::ensure_dir() ) { return __( 'The folder wp-content/uploads/sidcraft-bot-shield cannot be created or written.', 'sidcraft-botvanguard' ); }
 		$root = trailingslashit( ABSPATH ); $ini = $root . '.user.ini'; $ht = $root . '.htaccess';
 		foreach ( array( $ini, $ht ) as $f ) {
 			if ( ! file_exists( $f ) ) { continue; }
 			$found = self::find_prepend( self::strip_block( self::strip_block( self::read_file( $f ), '#' ), ';' ) );
 			if ( $found ) {
-				$who = false !== stripos( $found[1], 'wordfence' ) ? ' ' . __( 'It belongs to the Wordfence firewall: in Wordfence, open Firewall → All Firewall Options → Optimize the Wordfence Firewall → Remove Extended Protection, or deactivate Wordfence. Only one firewall can run before WordPress at a time.', 'botvanguard' ) : ' ' . __( 'Only one firewall can run before WordPress at a time: remove that line (or the other firewall plugin) first, or keep using the normal protection without extended mode.', 'botvanguard' );
-				return sprintf( /* translators: 1: file name 2: line number 3: value */ __( '%1$s already sets auto_prepend_file on line %2$d: %3$s.', 'botvanguard' ), basename( $f ), $found[0], $found[1] ) . $who;
+				$who = false !== stripos( $found[1], 'wordfence' ) ? ' ' . __( 'It belongs to the Wordfence firewall: in Wordfence, open Firewall → All Firewall Options → Optimize the Wordfence Firewall → Remove Extended Protection, or deactivate Wordfence. Only one firewall can run before WordPress at a time.', 'sidcraft-botvanguard' ) : ' ' . __( 'Only one firewall can run before WordPress at a time: remove that line (or the other firewall plugin) first, or keep using the normal protection without extended mode.', 'sidcraft-botvanguard' );
+				return sprintf( /* translators: 1: file name 2: line number 3: value */ __( '%1$s already sets auto_prepend_file on line %2$d: %3$s.', 'sidcraft-botvanguard' ), basename( $f ), $found[0], $found[1] ) . $who;
 			}
 		}
 		$dir = self::ext_dir(); $inc = wp_normalize_path( BOTVANGUARD_DIR . 'includes' );
 		$stub = "<?php\n// Generated by Sidcraft BotVanguard. Safe to delete: it does nothing if the plugin is missing.\nif ( defined( 'SIDCRAFT_BOTSHIELD_WAF_LOADED' ) ) { return; }\ndefine( 'SIDCRAFT_BOTSHIELD_WAF_LOADED', 1 );\ntry {\n\t\$r = '" . addslashes( $inc ) . "/class-ranges.php'; \$w = '" . addslashes( $inc ) . "/class-waf.php';\n\tif ( is_file( \$r ) && is_file( \$w ) && is_file( __DIR__ . '/waf-config.json' ) ) { define( 'SIDCRAFT_BOTSHIELD_WAF', 1 ); require_once \$r; require_once \$w; Botvanguard_Waf::bootstrap( __DIR__ . '/waf-config.json', __DIR__ ); }\n} catch ( \\Throwable \$e ) { return; }\n";
-		if ( false === file_put_contents( $dir . '/prepend.php', $stub ) ) { return __( 'The firewall start file could not be written to wp-content/uploads/sidcraft-bot-shield.', 'botvanguard' ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		if ( false === file_put_contents( $dir . '/prepend.php', $stub ) ) { return __( 'The firewall start file could not be written to wp-content/uploads/sidcraft-bot-shield.', 'sidcraft-botvanguard' ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		update_option( self::FLAG, 1 );
 		self::ext_sync();
-		if ( ! is_file( $dir . '/waf-config.json' ) ) { return __( 'The firewall settings file could not be written to wp-content/uploads/sidcraft-bot-shield.', 'botvanguard' ); }
+		if ( ! is_file( $dir . '/waf-config.json' ) ) { return __( 'The firewall settings file could not be written to wp-content/uploads/sidcraft-bot-shield.', 'sidcraft-botvanguard' ); }
 		$m = self::manual_lines(); $p = wp_normalize_path( $dir . '/prepend.php' );
 		$ht_block = "# BEGIN " . self::MARK . "\n" . $m[1] . "\n# END " . self::MARK . "\n";
 		$ini_block = "; BEGIN " . self::MARK . "\n" . $m[0] . "\n; END " . self::MARK . "\n";
@@ -615,7 +615,7 @@ class Botvanguard_Firewall {
 		$watch = ( 'monitor' === $s['rest_mode'] && 'rest_login' === $why );
 		Botvanguard_Log::add( $watch ? 'monitor' : 'block', $why, $ip, self::ua(), self::path() );
 		if ( $watch ) { return $result; }
-		return new WP_Error( 'rest_forbidden', 'rest_rate' === $why ? __( 'Too many requests. Please slow down.', 'botvanguard' ) : __( 'The REST API is not open to visitors who are not logged in.', 'botvanguard' ), array( 'status' => 'rest_rate' === $why ? 429 : rest_authorization_required_code() ) );
+		return new WP_Error( 'rest_forbidden', 'rest_rate' === $why ? __( 'Too many requests. Please slow down.', 'sidcraft-botvanguard' ) : __( 'The REST API is not open to visitors who are not logged in.', 'sidcraft-botvanguard' ), array( 'status' => 'rest_rate' === $why ? 429 : rest_authorization_required_code() ) );
 	}
 
 	/** After moving from the old plugin folder, point the pre-WordPress firewall at this plugin's files (the old folder is about to be deleted). */

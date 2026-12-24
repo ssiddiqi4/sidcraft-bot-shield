@@ -76,7 +76,7 @@ class Botvanguard_Vuln {
 		$keys = array_keys( self::inventory() ); foreach ( array_keys( $data ) as $k ) { if ( ! in_array( $k, $keys, true ) ) { unset( $data[ $k ] ); } }
 		update_option( self::DATA, $data, false );
 		if ( $new_ids && ! $force ) {
-			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Known vulnerabilities found', 'botvanguard' ), implode( "\n", array_slice( $new_ids, 0, 30 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
+			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'Known vulnerabilities found', 'sidcraft-botvanguard' ), implode( "\n", array_slice( $new_ids, 0, 30 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-activity' ) );
 		}
 		return $made;
 	}
@@ -87,6 +87,6 @@ class Botvanguard_Vuln {
 	public static function notice() {
 		if ( ! current_user_can( 'update_plugins' ) || ! Botvanguard_Hardening::get( 'vuln_on' ) ) { return; }
 		$o = self::open(); if ( ! $o ) { return; }
-		echo '<div class="notice notice-error"><p><strong>' . esc_html( sprintf( /* translators: %d: number of items */ _n( 'Sidcraft BotVanguard: %d installed item has a known vulnerability.', 'Sidcraft BotVanguard: %d installed items have known vulnerabilities.', count( $o ), 'botvanguard' ), count( $o ) ) ) . '</strong> <a href="' . esc_url( admin_url( 'admin.php?page=botvanguard-activity' ) ) . '">' . esc_html__( 'See which', 'botvanguard' ) . '</a></p></div>';
+		echo '<div class="notice notice-error"><p><strong>' . esc_html( sprintf( /* translators: %d: number of items */ _n( 'Sidcraft BotVanguard: %d installed item has a known vulnerability.', 'Sidcraft BotVanguard: %d installed items have known vulnerabilities.', count( $o ), 'sidcraft-botvanguard' ), count( $o ) ) ) . '</strong> <a href="' . esc_url( admin_url( 'admin.php?page=botvanguard-activity' ) ) . '">' . esc_html__( 'See which', 'sidcraft-botvanguard' ) . '</a></p></div>';
 	}
 }

@@ -3,13 +3,13 @@
  * Plugin Name:       Sidcraft BotVanguard
  * Plugin URI:        https://github.com/ssiddiqi4/sidcraft-bot-shield
  * Description:       Lets search engines and AI assistants (Google, Bing, Apple, ChatGPT, Claude, Perplexity, Copilot and more) in, and blocks scrapers, scripts, scanners and fake bots. Also blocks countries, IP ranges, VPNs and Tor, with a web application firewall, two-factor login, a custom login address and a malware scanner.
- * Version:           1.14.2
+ * Version:           1.14.3
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Suhaib Siddiqi
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       botvanguard
+ * Text Domain:       sidcraft-botvanguard
  *
  * @package Sidcraft_BotShield
  */
@@ -31,12 +31,12 @@ register_activation_hook( __FILE__, function () {
 if ( botvanguard_old_plugins() ) {
 	// The old plugin is still on: stay dormant (nothing is loaded, so nothing can clash) and say so.
 	add_action( 'admin_notices', function () {
-		if ( current_user_can( 'activate_plugins' ) ) { echo '<div class="notice notice-warning"><p><strong>Sidcraft BotVanguard</strong> ' . esc_html__( 'is waiting: the old “Sidcraft Bot Shield” plugin is still active. Deactivate and delete it, then deactivate and activate Sidcraft BotVanguard once. Your settings are kept.', 'botvanguard' ) . '</p></div>'; }
+		if ( current_user_can( 'activate_plugins' ) ) { echo '<div class="notice notice-warning"><p><strong>Sidcraft BotVanguard</strong> ' . esc_html__( 'is waiting: the old “Sidcraft Bot Shield” plugin is still active. Deactivate and delete it, then deactivate and activate Sidcraft BotVanguard once. Your settings are kept.', 'sidcraft-botvanguard' ) . '</p></div>'; }
 	} );
 	return;
 }
 
-define( 'BOTVANGUARD_VERSION', '1.14.2' );
+define( 'BOTVANGUARD_VERSION', '1.14.3' );
 define( 'BOTVANGUARD_FILE', __FILE__ );
 define( 'BOTVANGUARD_DIR', plugin_dir_path( __FILE__ ) );
 

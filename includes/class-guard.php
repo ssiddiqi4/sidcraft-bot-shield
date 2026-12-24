@@ -182,7 +182,7 @@ class Botvanguard_Guard {
 		if ( $d['ban'] && '' !== $ip ) { Botvanguard_Bans::add( $ip, (int) Botvanguard_Settings::get( 'ban_hours' ) * HOUR_IN_SECONDS, $d['reason'] ); }
 		if ( 'rate_limit' !== $d['reason'] ) { self::banned_page( $ip, $d['reason'] ); }
 		self::send_headers( 429, array_merge( array( 'X-Robots-Tag: noindex, nofollow' ), 'rate_limit' === $d['reason'] ? array( 'Retry-After: 60' ) : array(), array( 'Content-Type: text/plain; charset=UTF-8' ) ) );
-		echo esc_html__( 'Access denied.', 'botvanguard' );
+		echo esc_html__( 'Access denied.', 'sidcraft-botvanguard' );
 		exit;
 	}
 
@@ -193,7 +193,7 @@ class Botvanguard_Guard {
 			$ip = Botvanguard_Notify::check_unlock( sanitize_text_field( wp_unslash( $_GET['sbs_unlock'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			self::send_headers( $ip ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );
 			if ( $ip ) { Botvanguard_Bans::remove( $ip ); set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); foreach ( array( 'nf|', 'sbs_lf_', 'sbs_fp_', 'wafn|', 'rate|', 'rc|', 'sbs_uu_', 'sbs_wu_', 'sbs_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); } }
-			echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ip ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked.', 'botvanguard' ), $ip ) : __( 'This unlock link is not valid any more.', 'botvanguard' ) ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Go to the site', 'botvanguard' ) . '</a></p></body></html>';
+			echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'sidcraft-botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ip ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked.', 'sidcraft-botvanguard' ), $ip ) : __( 'This unlock link is not valid any more.', 'sidcraft-botvanguard' ) ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Go to the site', 'sidcraft-botvanguard' ) . '</a></p></body></html>';
 			exit;
 		}
 		if ( isset( $_GET['sbs_recover'] ) ) { self::recover_flow( sanitize_text_field( wp_unslash( $_GET['sbs_recover'] ) ) ); } // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the secret key is the proof.
@@ -204,7 +204,7 @@ class Botvanguard_Guard {
 	/** The emergency recovery link the owner saved in the settings: unblocks this address without any email. */
 	private static function recover_flow( $key ) {
 		$ip = self::client_ip();
-		if ( '' !== $ip && Botvanguard_Counter::hit( 'recover|' . $ip, HOUR_IN_SECONDS ) > 10 ) { self::send_headers( 429, array( 'Content-Type: text/plain; charset=UTF-8' ) ); echo esc_html__( 'Too many tries. Please wait an hour.', 'botvanguard' ); exit; }
+		if ( '' !== $ip && Botvanguard_Counter::hit( 'recover|' . $ip, HOUR_IN_SECONDS ) > 10 ) { self::send_headers( 429, array( 'Content-Type: text/plain; charset=UTF-8' ) ); echo esc_html__( 'Too many tries. Please wait an hour.', 'sidcraft-botvanguard' ); exit; }
 		$hash = (string) get_option( 'sidcraft_botshield_recovery', '' );
 		$ok   = '' !== $hash && '' !== $ip && strlen( $key ) >= 20 && hash_equals( $hash, self::recovery_hash( $key ) );
 		if ( $ok ) {
@@ -214,7 +214,7 @@ class Botvanguard_Guard {
 			if ( class_exists( 'Botvanguard_Activity' ) ) { Botvanguard_Activity::log( 'recovery', $ip ); }
 		}
 		self::send_headers( $ok ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );
-		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ok ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked for 7 days. You can log in now.', 'botvanguard' ), $ip ) : __( 'This recovery link is not valid.', 'botvanguard' ) ) . '</p><p><a href="' . esc_url( $ok ? wp_login_url() : home_url( '/' ) ) . '">' . esc_html( $ok ? __( 'Log in', 'botvanguard' ) : __( 'Go to the site', 'botvanguard' ) ) . '</a></p></body></html>';
+		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'sidcraft-botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ok ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked for 7 days. You can log in now.', 'sidcraft-botvanguard' ), $ip ) : __( 'This recovery link is not valid.', 'sidcraft-botvanguard' ) ) . '</p><p><a href="' . esc_url( $ok ? wp_login_url() : home_url( '/' ) ) . '">' . esc_html( $ok ? __( 'Log in', 'sidcraft-botvanguard' ) : __( 'Go to the site', 'sidcraft-botvanguard' ) ) . '</a></p></body></html>';
 		exit;
 	}
 
@@ -223,13 +223,13 @@ class Botvanguard_Guard {
 	/** Short, human names for the block reasons shown on the Access denied page. */
 	public static function reason_label( $reason ) {
 		$map = array(
-			'tor' => __( 'Tor network rule', 'botvanguard' ), 'vpn' => __( 'VPN list rule', 'botvanguard' ), 'datacenter' => __( 'data-centre list rule', 'botvanguard' ),
-			'proxy_header' => __( 'proxy headers rule', 'botvanguard' ), 'vpn_api' => __( 'live VPN check (proxycheck.io)', 'botvanguard' ),
-			'geo_blocked' => __( 'country rule', 'botvanguard' ), 'geo_not_allowed' => __( 'country rule', 'botvanguard' ), 'geo_unknown' => __( 'country rule', 'botvanguard' ),
-			'ip_blocked' => __( 'blocked address list', 'botvanguard' ), 'banned' => __( 'temporary ban', 'botvanguard' ), 'trap' => __( 'trap page', 'botvanguard' ),
-			'scanner_path' => __( 'scanner path', 'botvanguard' ), 'empty_ua' => __( 'empty browser name', 'botvanguard' ), 'custom_block' => __( 'your own block list', 'botvanguard' ),
+			'tor' => __( 'Tor network rule', 'sidcraft-botvanguard' ), 'vpn' => __( 'VPN list rule', 'sidcraft-botvanguard' ), 'datacenter' => __( 'data-centre list rule', 'sidcraft-botvanguard' ),
+			'proxy_header' => __( 'proxy headers rule', 'sidcraft-botvanguard' ), 'vpn_api' => __( 'live VPN check (proxycheck.io)', 'sidcraft-botvanguard' ),
+			'geo_blocked' => __( 'country rule', 'sidcraft-botvanguard' ), 'geo_not_allowed' => __( 'country rule', 'sidcraft-botvanguard' ), 'geo_unknown' => __( 'country rule', 'sidcraft-botvanguard' ),
+			'ip_blocked' => __( 'blocked address list', 'sidcraft-botvanguard' ), 'banned' => __( 'temporary ban', 'sidcraft-botvanguard' ), 'trap' => __( 'trap page', 'sidcraft-botvanguard' ),
+			'scanner_path' => __( 'scanner path', 'sidcraft-botvanguard' ), 'empty_ua' => __( 'empty browser name', 'sidcraft-botvanguard' ), 'custom_block' => __( 'your own block list', 'sidcraft-botvanguard' ),
 		);
-		return isset( $map[ $reason ] ) ? $map[ $reason ] : ( 0 === strpos( $reason, 'bad_bot_' ) ? __( 'unwanted bot rule', 'botvanguard' ) : $reason );
+		return isset( $map[ $reason ] ) ? $map[ $reason ] : ( 0 === strpos( $reason, 'bad_bot_' ) ? __( 'unwanted bot rule', 'sidcraft-botvanguard' ) : $reason );
 	}
 
 	/**
@@ -249,9 +249,9 @@ class Botvanguard_Guard {
 		self::send_headers( 403, array( 'X-Robots-Tag: noindex, nofollow', 'Content-Type: text/html; charset=UTF-8' ) );
 		$custom = self::custom_message( $reason );
 		$sent = isset( $_POST['sbs_unlock_request'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display only.
-		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Access denied', 'botvanguard' ) . '</title></head><body style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;max-width:520px;margin:12vh auto;padding:0 16px;color:#1d2327"><h1 style="font-size:22px">' . esc_html__( 'Access denied', 'botvanguard' ) . '</h1><p>' . ( '' !== $custom ? nl2br( esc_html( $custom ) ) : esc_html( 'banned' === $reason ? __( 'Your address has been blocked because it sent too many suspicious requests.', 'botvanguard' ) : __( 'Your request was stopped by the security rules of this site.', 'botvanguard' ) ) ) . '</p>';
-		if ( $sent ) { echo '<p style="background:#edfaef;border-left:4px solid #00a32a;padding:8px 12px">' . esc_html__( 'If you are the owner of this site, an unlock link was emailed to the site administrator.', 'botvanguard' ) . '</p>'; }
-		else { echo '<p>' . esc_html__( 'If you are the owner of this site and blocked yourself, you can ask for an unlock link by email.', 'botvanguard' ) . '</p><form method="post"><input type="hidden" name="sbs_unlock_request" value="1"><button style="font:inherit;padding:8px 14px;cursor:pointer">' . esc_html__( 'Email me an unlock link', 'botvanguard' ) . '</button></form>'; }
+		echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Access denied', 'sidcraft-botvanguard' ) . '</title></head><body style="font:16px/1.5 -apple-system,Segoe UI,sans-serif;max-width:520px;margin:12vh auto;padding:0 16px;color:#1d2327"><h1 style="font-size:22px">' . esc_html__( 'Access denied', 'sidcraft-botvanguard' ) . '</h1><p>' . ( '' !== $custom ? nl2br( esc_html( $custom ) ) : esc_html( 'banned' === $reason ? __( 'Your address has been blocked because it sent too many suspicious requests.', 'sidcraft-botvanguard' ) : __( 'Your request was stopped by the security rules of this site.', 'sidcraft-botvanguard' ) ) ) . '</p>';
+		if ( $sent ) { echo '<p style="background:#edfaef;border-left:4px solid #00a32a;padding:8px 12px">' . esc_html__( 'If you are the owner of this site, an unlock link was emailed to the site administrator.', 'sidcraft-botvanguard' ) . '</p>'; }
+		else { echo '<p>' . esc_html__( 'If you are the owner of this site and blocked yourself, you can ask for an unlock link by email.', 'sidcraft-botvanguard' ) . '</p><form method="post"><input type="hidden" name="sbs_unlock_request" value="1"><button style="font:inherit;padding:8px 14px;cursor:pointer">' . esc_html__( 'Email me an unlock link', 'sidcraft-botvanguard' ) . '</button></form>'; }
 		echo '<p style="color:#646970;font-size:13px">' . esc_html( $ip ) . ( ( Botvanguard_Settings::get( 'show_reason' ) || ( defined( 'SIDCRAFT_BOTSHIELD_DEBUG' ) && SIDCRAFT_BOTSHIELD_DEBUG ) ) ? ' &middot; ' . esc_html( self::reason_label( (string) $reason ) ) : '' ) . '</p></body></html>';
 		exit;
 	}

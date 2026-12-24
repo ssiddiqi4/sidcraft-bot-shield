@@ -85,7 +85,7 @@ class Botvanguard_LoginUrl {
 		Botvanguard_Counter::reset( $k );
 		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
 		Botvanguard_Log::add( 'block', 'login_url', $ip, $ua, self::request_path() );
-		Botvanguard_Bans::add( $ip, (int) $s['url_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d tries at a wrong login address in %2$d minutes', 'botvanguard' ), (int) $s['url_attempts'], (int) $s['url_minutes'] ), 'url' );
+		Botvanguard_Bans::add( $ip, (int) $s['url_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d tries at a wrong login address in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['url_attempts'], (int) $s['url_minutes'] ), 'url' );
 		Botvanguard_Guard::banned_page( $ip );
 	}
 

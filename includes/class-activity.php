@@ -47,7 +47,7 @@ class Botvanguard_Activity {
 	public static function registered( $uid ) {
 		$u = get_userdata( $uid ); if ( ! $u ) { return; }
 		self::log( 'user_created', implode( ',', (array) $u->roles ), $uid, $u->user_login );
-		if ( in_array( 'administrator', (array) $u->roles, true ) ) { self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A new administrator account was created: %1$s (by %2$s).', 'botvanguard' ), $u->user_login, self::actor() ) ); }
+		if ( in_array( 'administrator', (array) $u->roles, true ) ) { self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A new administrator account was created: %1$s (by %2$s).', 'sidcraft-botvanguard' ), $u->user_login, self::actor() ) ); }
 	}
 
 	public static function deleted( $uid ) { $u = get_userdata( $uid ); self::log( 'user_deleted', $u ? $u->user_login : '', 0 ); }
@@ -55,13 +55,13 @@ class Botvanguard_Activity {
 	public static function role_set( $uid, $role, $old ) {
 		self::log( 'role', implode( ',', (array) $old ) . ' → ' . $role, $uid );
 		if ( 'administrator' === $role && ! in_array( 'administrator', (array) $old, true ) && ! doing_action( 'user_register' ) ) {
-			$u = get_userdata( $uid ); self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A user was made an administrator: %1$s (by %2$s).', 'botvanguard' ), $u ? $u->user_login : '#' . $uid, self::actor() ) );
+			$u = get_userdata( $uid ); self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A user was made an administrator: %1$s (by %2$s).', 'sidcraft-botvanguard' ), $u ? $u->user_login : '#' . $uid, self::actor() ) );
 		}
 	}
 
 	public static function role_added( $uid, $role ) {
 		self::log( 'role', '+ ' . $role, $uid );
-		if ( 'administrator' === $role ) { $u = get_userdata( $uid ); self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A user was made an administrator: %1$s (by %2$s).', 'botvanguard' ), $u ? $u->user_login : '#' . $uid, self::actor() ) ); }
+		if ( 'administrator' === $role ) { $u = get_userdata( $uid ); self::alert_admin( sprintf( /* translators: 1: user name 2: who */ __( 'A user was made an administrator: %1$s (by %2$s).', 'sidcraft-botvanguard' ), $u ? $u->user_login : '#' . $uid, self::actor() ) ); }
 	}
 
 	public static function pw_reset( $user ) { self::log( 'password_reset', '', $user->ID, $user->user_login ); }
@@ -83,10 +83,10 @@ class Botvanguard_Activity {
 		if ( empty( $_POST['action'] ) || 'edit-theme-plugin-file' !== $_POST['action'] || ! current_user_can( 'edit_plugins' ) ) { return; } // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- only reads which file is being saved; core checks the nonce.
 		$f = isset( $_POST['file'] ) ? sanitize_text_field( wp_unslash( $_POST['file'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		self::log( 'file_edit', $f );
-		self::alert_admin( sprintf( /* translators: 1: file 2: user */ __( 'A file was edited in the dashboard: %1$s (by %2$s).', 'botvanguard' ), $f, self::actor() ) );
+		self::alert_admin( sprintf( /* translators: 1: file 2: user */ __( 'A file was edited in the dashboard: %1$s (by %2$s).', 'sidcraft-botvanguard' ), $f, self::actor() ) );
 	}
 
-	private static function actor() { $u = wp_get_current_user(); return $u && $u->exists() ? $u->user_login : __( 'unknown', 'botvanguard' ); }
+	private static function actor() { $u = wp_get_current_user(); return $u && $u->exists() ? $u->user_login : __( 'unknown', 'sidcraft-botvanguard' ); }
 
 	private static function alert_to() {
 		$e = (string) Botvanguard_Hardening::get( 'alert_email' ); return is_email( $e ) ? $e : (string) get_option( 'admin_email' );
@@ -95,13 +95,13 @@ class Botvanguard_Activity {
 	public static function alert_admin( $msg ) {
 		if ( ! Botvanguard_Hardening::get( 'alert_admin' ) ) { return; }
 		if ( Botvanguard_Counter::hit( 'actalert|' . md5( $msg ), HOUR_IN_SECONDS ) > 1 ) { return; }
-		self::mail( __( 'Security alert', 'botvanguard' ), $msg );
+		self::mail( __( 'Security alert', 'sidcraft-botvanguard' ), $msg );
 	}
 
 	private static function mail( $subject, $msg ) {
 		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		$ip   = Botvanguard_Guard::client_ip();
-		Botvanguard_Alert::send( '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( "Address: %1\$s\nSite: %2\$s", 'botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
+		Botvanguard_Alert::send( '[' . $site . '] ' . $subject, $msg . "\n\n" . sprintf( /* translators: 1: IP 2: URL */ __( "Address: %1\$s\nSite: %2\$s", 'sidcraft-botvanguard' ), '' === $ip ? '?' : $ip, home_url() ) );
 	}
 
 	/** An administrator signed in from a country they have not used before. The first sign-in only records the country. */
@@ -114,18 +114,18 @@ class Botvanguard_Activity {
 		$seen[] = $c; update_user_meta( $user->ID, 'botvanguard_countries', array_slice( $seen, -20 ) );
 		if ( count( $seen ) < 2 ) { return; }
 		self::log( 'new_country', $c, $user->ID, $user->user_login );
-		self::mail( __( 'Administrator signed in from a new country', 'botvanguard' ), sprintf( /* translators: 1: user 2: country code */ __( 'The administrator %1$s signed in from a country not seen before: %2$s. If this was not them, change the password and sign out all sessions.', 'botvanguard' ), $user->user_login, $c ) );
+		self::mail( __( 'Administrator signed in from a new country', 'sidcraft-botvanguard' ), sprintf( /* translators: 1: user 2: country code */ __( 'The administrator %1$s signed in from a country not seen before: %2$s. If this was not them, change the password and sign out all sessions.', 'sidcraft-botvanguard' ), $user->user_login, $c ) );
 	}
 
 	// ---- reading ----
 	public static function labels() {
 		return array(
-			'login' => __( 'Signed in', 'botvanguard' ), 'recovery' => __( 'Recovery link used', 'botvanguard' ), 'login_failed' => __( 'Failed sign-in', 'botvanguard' ), 'user_created' => __( 'User created', 'botvanguard' ), 'user_deleted' => __( 'User deleted', 'botvanguard' ),
-			'role' => __( 'Role changed', 'botvanguard' ), 'password_reset' => __( 'Password reset', 'botvanguard' ), 'email_changed' => __( 'Email changed', 'botvanguard' ),
-			'plugin_on' => __( 'Plugin activated', 'botvanguard' ), 'plugin_off' => __( 'Plugin deactivated', 'botvanguard' ), 'plugin_deleted' => __( 'Plugin deleted', 'botvanguard' ),
-			'plugin_install' => __( 'Plugin installed', 'botvanguard' ), 'plugin_update' => __( 'Plugin updated', 'botvanguard' ), 'theme_install' => __( 'Theme installed', 'botvanguard' ), 'theme_update' => __( 'Theme updated', 'botvanguard' ),
-			'theme_switch' => __( 'Theme switched', 'botvanguard' ), 'core_update' => __( 'WordPress updated', 'botvanguard' ), 'file_edit' => __( 'File edited', 'botvanguard' ), 'setting' => __( 'Site setting changed', 'botvanguard' ),
-			'app_password' => __( 'Application password created', 'botvanguard' ), 'new_country' => __( 'New country', 'botvanguard' ), 'file_repair' => __( 'File repaired', 'botvanguard' ), 'reinfection' => __( 'File changed again after clean-up', 'botvanguard' ), 'holiday' => __( 'Holiday mode', 'botvanguard' ), 'cloak' => __( 'Cloaking check', 'botvanguard' ),
+			'login' => __( 'Signed in', 'sidcraft-botvanguard' ), 'recovery' => __( 'Recovery link used', 'sidcraft-botvanguard' ), 'login_failed' => __( 'Failed sign-in', 'sidcraft-botvanguard' ), 'user_created' => __( 'User created', 'sidcraft-botvanguard' ), 'user_deleted' => __( 'User deleted', 'sidcraft-botvanguard' ),
+			'role' => __( 'Role changed', 'sidcraft-botvanguard' ), 'password_reset' => __( 'Password reset', 'sidcraft-botvanguard' ), 'email_changed' => __( 'Email changed', 'sidcraft-botvanguard' ),
+			'plugin_on' => __( 'Plugin activated', 'sidcraft-botvanguard' ), 'plugin_off' => __( 'Plugin deactivated', 'sidcraft-botvanguard' ), 'plugin_deleted' => __( 'Plugin deleted', 'sidcraft-botvanguard' ),
+			'plugin_install' => __( 'Plugin installed', 'sidcraft-botvanguard' ), 'plugin_update' => __( 'Plugin updated', 'sidcraft-botvanguard' ), 'theme_install' => __( 'Theme installed', 'sidcraft-botvanguard' ), 'theme_update' => __( 'Theme updated', 'sidcraft-botvanguard' ),
+			'theme_switch' => __( 'Theme switched', 'sidcraft-botvanguard' ), 'core_update' => __( 'WordPress updated', 'sidcraft-botvanguard' ), 'file_edit' => __( 'File edited', 'sidcraft-botvanguard' ), 'setting' => __( 'Site setting changed', 'sidcraft-botvanguard' ),
+			'app_password' => __( 'Application password created', 'sidcraft-botvanguard' ), 'new_country' => __( 'New country', 'sidcraft-botvanguard' ), 'file_repair' => __( 'File repaired', 'sidcraft-botvanguard' ), 'reinfection' => __( 'File changed again after clean-up', 'sidcraft-botvanguard' ), 'holiday' => __( 'Holiday mode', 'sidcraft-botvanguard' ), 'cloak' => __( 'Cloaking check', 'sidcraft-botvanguard' ),
 		);
 	}
 

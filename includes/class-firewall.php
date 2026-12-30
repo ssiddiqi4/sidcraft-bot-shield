@@ -66,7 +66,7 @@ class Botvanguard_Firewall {
 		// Simple hardening checks that need no rules.
 		if ( ! $logged ) {
 			if ( $s['enum_block'] && isset( $_GET['author'] ) && '' !== (string) $_GET['author'] && preg_match( '/^\d+$/', (string) wp_unslash( $_GET['author'] ) ) ) { self::hit( 'enum_author', $ip, $ua, $path, 'enum' ); }
-			if ( $s['blank_post'] && 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && '' === $ua && empty( $_SERVER['HTTP_REFERER'] ) ) { self::hit( 'blank_post', $ip, $ua, $path, 'blank' ); }
+			if ( $s['blank_post'] && 'POST' === botvanguard_clean( $_SERVER['REQUEST_METHOD'] ?? '' ) && '' === $ua && empty( $_SERVER['HTTP_REFERER'] ) ) { self::hit( 'blank_post', $ip, $ua, $path, 'blank' ); }
 			self::crawler_rate( $s, $ip, $ua, $path );
 		}
 		$mode = Botvanguard_FwSettings::effective_mode();
@@ -75,7 +75,7 @@ class Botvanguard_Firewall {
 		foreach ( $_FILES as $f ) { if ( is_array( $f ) && isset( $f['name'] ) && ! is_array( $f['name'] ) ) { $files[ (string) $f['name'] ] = (string) ( $f['tmp_name'] ?? '' ); } }
 		$cookies = $_COOKIE; foreach ( array_keys( $cookies ) as $k ) { if ( 0 === strpos( (string) $k, 'wordpress_' ) || 0 === strpos( (string) $k, 'wp-settings' ) ) { unset( $cookies[ $k ] ); } }
 		$req = array( 'path' => $path, 'get' => wp_unslash( $_GET ), 'post' => wp_unslash( $_POST ), 'json' => Botvanguard_Waf::body(), 'cookies' => wp_unslash( $cookies ), 'files' => $files,
-			'headers' => array( 'user-agent' => $ua, 'referer' => isset( $_SERVER['HTTP_REFERER'] ) ? wp_unslash( $_SERVER['HTTP_REFERER'] ) : '', 'x-forwarded-for' => isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) : '' ) );
+			'headers' => array( 'user-agent' => $ua, 'referer' => botvanguard_clean( wp_unslash( $_SERVER['HTTP_REFERER'] ?? '' ) ), 'x-forwarded-for' => botvanguard_clean( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ) ) ) );
 		$editor = $logged && current_user_can( 'edit_posts' ) && ( is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || isset( $_GET['rest_route'] ) || 0 === strpos( $path, '/wp-json/' ) );
 		$hit = Botvanguard_Waf::inspect( $req, array( 'disabled' => $s['waf_disabled'], 'allow' => preg_split( '/\R/', (string) $s['waf_allow'], -1, PREG_SPLIT_NO_EMPTY ), 'editor' => $editor, 'admin_fields' => Botvanguard_Waf::admin_fields() ) );
 		if ( ! $hit ) { return; }
@@ -85,7 +85,7 @@ class Botvanguard_Firewall {
 		}
 		$critical = 'learning' === $mode && Botvanguard_Hardening::get( 'learn_critical' ) && in_array( $hit['rule'], Botvanguard_Waf::critical_rules(), true );
 		if ( $critical ) { $mode = 'enabled'; }
-		Botvanguard_Log::add( 'enabled' === $mode ? 'block' : 'monitor', 'waf_' . $hit['rule'], $ip, $ua, $path . ( '' !== $hit['param'] ? '  [' . substr( $hit['param'], 0, 40 ) . ']' : '' ) );
+		Botvanguard_Log::add( 'enabled' === $mode ? 'block' : 'monitor', 'waf_' . $hit['rule'], $ip, $ua, $path . ( '' !== $hit['param'] ? '  [' . substr( botvanguard_clean( $hit['param'] ), 0, 40 ) . ']' : '' ) );
 		if ( 'enabled' !== $mode ) { return; }
 		if ( $s['waf_ban'] && '' !== $ip ) {
 			$n = Botvanguard_Counter::hit( 'wafn|' . $ip, 10 * MINUTE_IN_SECONDS );
@@ -117,13 +117,13 @@ class Botvanguard_Firewall {
 	public static function login_failed( $username ) {
 		$ip = self::ip(); if ( '' === $ip || self::trusted( $ip ) ) { return; }
 		$s = Botvanguard_FwSettings::all();
-		if ( $s['user_on'] && '' !== (string) $username && ! username_exists( (string) $username ) && ! email_exists( (string) $username ) && self::window_hit( 'sbs_uu_', $ip, (int) $s['user_attempts'], (int) $s['user_minutes'] ) ) {
+		if ( $s['user_on'] && '' !== (string) $username && ! username_exists( (string) $username ) && ! email_exists( (string) $username ) && self::window_hit( 'botvanguard_uu_', $ip, (int) $s['user_attempts'], (int) $s['user_minutes'] ) ) {
 			Botvanguard_Bans::add( $ip, (int) $s['user_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d logins with user names that do not exist in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['user_attempts'], (int) $s['user_minutes'] ), 'url' );
 			Botvanguard_Log::add( 'block', 'brute_invalid', $ip, self::ua(), self::path() );
 			return;
 		}
 		if ( ! $s['bf_on'] ) { return; }
-		$n = self::count_fail( 'sbs_lf_', $ip, (int) $s['bf_window_min'] );
+		$n = self::count_fail( 'botvanguard_lf_', $ip, (int) $s['bf_window_min'] );
 		if ( $n >= (int) $s['bf_max_login'] ) {
 			Botvanguard_Bans::add( $ip, (int) $s['bf_lock_hours'] * HOUR_IN_SECONDS, 'Too many failed logins' );
 			Botvanguard_Log::add( 'block', 'brute_login', $ip, self::ua(), self::path() );
@@ -168,7 +168,7 @@ class Botvanguard_Firewall {
 	}
 
 	private static function probe_count( $s, $ip ) {
-		if ( ! self::window_hit( 'sbs_pr_', $ip, (int) $s['probe_attempts'], (int) $s['probe_minutes'] ) ) { return; }
+		if ( ! self::window_hit( 'botvanguard_pr_', $ip, (int) $s['probe_attempts'], (int) $s['probe_minutes'] ) ) { return; }
 		Botvanguard_Log::add( 'block', 'brute_probe', $ip, self::ua(), self::path() );
 		Botvanguard_Bans::add( $ip, (int) $s['probe_days'] * DAY_IN_SECONDS, sprintf( /* translators: 1: number 2: minutes */ __( '%1$d visits to login or register pages in %2$d minutes', 'sidcraft-botvanguard' ), (int) $s['probe_attempts'], (int) $s['probe_minutes'] ), 'url' );
 		Botvanguard_Guard::banned_page( $ip );
@@ -177,7 +177,7 @@ class Botvanguard_Firewall {
 	public static function reset_request() {
 		$ip = self::ip(); if ( '' === $ip || self::trusted( $ip ) ) { return; }
 		$s = Botvanguard_FwSettings::all();
-		if ( self::count_fail( 'sbs_fp_', $ip, (int) $s['bf_window_min'] ) >= (int) $s['bf_max_reset'] ) {
+		if ( self::count_fail( 'botvanguard_fp_', $ip, (int) $s['bf_window_min'] ) >= (int) $s['bf_max_reset'] ) {
 			Botvanguard_Bans::add( $ip, (int) $s['bf_lock_hours'] * HOUR_IN_SECONDS, 'Too many password reset requests' );
 			Botvanguard_Log::add( 'block', 'brute_reset', $ip, self::ua(), self::path() );
 		}
@@ -235,7 +235,7 @@ class Botvanguard_Firewall {
 	/** Has this password appeared in a breach? Only the first 5 characters of its SHA-1 hash leave the site. Fails open. */
 	public static function breached( $pw ) {
 		$h = strtoupper( sha1( $pw ) ); $pre = substr( $h, 0, 5 ); $suf = substr( $h, 5 );
-		$k = 'sbs_pwn_' . $pre; $body = get_transient( $k );
+		$k = 'botvanguard_pwn_' . $pre; $body = get_transient( $k );
 		if ( false === $body ) {
 			$r = wp_safe_remote_get( 'https://api.pwnedpasswords.com/range/' . $pre, array( 'timeout' => 3, 'headers' => array( 'Add-Padding' => 'true' ) ) );
 			if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return false; }
@@ -283,14 +283,14 @@ class Botvanguard_Firewall {
 
 	/** The AbuseIPDB abuse confidence score (0-100) of an address, or -1 when it could not be looked up. Remembered for a while so one visitor costs one lookup. */
 	public static function abuse_score( $ip, $s ) {
-		$ck = 'sbs_ab_' . md5( $ip ); $c = get_transient( $ck );
+		$ck = 'botvanguard_ab_' . md5( $ip ); $c = get_transient( $ck );
 		if ( false !== $c ) { return (int) $c; }
-		if ( get_transient( 'sbs_ab_pause' ) ) { return -1; } // the daily allowance is used up, try again later.
+		if ( get_transient( 'botvanguard_ab_pause' ) ) { return -1; } // the daily allowance is used up, try again later.
 		$res = wp_remote_get( add_query_arg( array( 'ipAddress' => $ip, 'maxAgeInDays' => 90 ), 'https://api.abuseipdb.com/api/v2/check' ), array( 'timeout' => 3, 'headers' => array( 'Key' => (string) $s['ab_key'], 'Accept' => 'application/json' ) ) );
 		if ( is_wp_error( $res ) ) { update_option( 'sidcraft_botshield_ab_err', $res->get_error_message(), false ); set_transient( $ck, -1, 10 * MINUTE_IN_SECONDS ); return -1; }
 		$code = (int) wp_remote_retrieve_response_code( $res ); $j = json_decode( (string) wp_remote_retrieve_body( $res ), true );
 		if ( 200 !== $code || ! isset( $j['data']['abuseConfidenceScore'] ) ) {
-			if ( 429 === $code ) { set_transient( 'sbs_ab_pause', 1, HOUR_IN_SECONDS ); }
+			if ( 429 === $code ) { set_transient( 'botvanguard_ab_pause', 1, HOUR_IN_SECONDS ); }
 			/* translators: %d: HTTP status code */
 			update_option( 'sidcraft_botshield_ab_err', 429 === $code ? __( 'AbuseIPDB says the daily number of checks is used up.', 'sidcraft-botvanguard' ) : sprintf( __( 'AbuseIPDB answered with code %d. Check the API key.', 'sidcraft-botvanguard' ), $code ), false );
 			set_transient( $ck, -1, 10 * MINUTE_IN_SECONDS ); return -1;
@@ -340,7 +340,7 @@ class Botvanguard_Firewall {
 	/** Refuse, and block for good (or for the chosen days), an address that asks for a forbidden file name or word such as backup.tar.gz. Never applies to logged-in users, the owner's own addresses or search engines. */
 	private static function forbidden_names( $s, $ip, $ua, $path ) {
 		if ( empty( $s['fb_on'] ) || '' === trim( (string) $s['fb_list'] ) || '' === $ip || is_user_logged_in() || self::is_search_engine( $ua ) || Botvanguard_Bans::is_banned( $ip ) ) { return; }
-		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : $path;
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? botvanguard_clean( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : $path;
 		$hit  = self::forbidden_match( $s['fb_list'], $uri );
 		if ( '' === $hit ) { return; }
 		Botvanguard_Log::add( 'block', 'forbidden_name', $ip, $ua, $path );
@@ -608,7 +608,7 @@ class Botvanguard_Firewall {
 		if ( ! empty( $result ) || is_user_logged_in() ) { return $result; }
 		$ip = self::ip(); if ( '' !== $ip && self::trusted( $ip ) ) { return $result; }
 		$s = Botvanguard_FwSettings::all(); $route = self::rest_route(); $why = '';
-		if ( (int) $s['rest_rate'] > 0 && '' !== $ip && self::count_fail( 'sbs_rr_', $ip, 1 ) > (int) $s['rest_rate'] ) { $why = 'rest_rate'; }
+		if ( (int) $s['rest_rate'] > 0 && '' !== $ip && self::count_fail( 'botvanguard_rr_', $ip, 1 ) > (int) $s['rest_rate'] ) { $why = 'rest_rate'; }
 		elseif ( '' !== trim( (string) $s['rest_block'] ) && self::route_in( $route, $s['rest_block'] ) ) { $why = 'rest_blocked'; }
 		elseif ( in_array( $s['rest_mode'], array( 'login', 'monitor' ), true ) && ! self::route_in( $route, $s['rest_allow'] ) ) { $why = 'rest_login'; }
 		if ( '' === $why ) { return $result; }

@@ -69,8 +69,8 @@ class Botvanguard_Waf {
 	 * XML or plain text, and form data sent with PUT / PATCH / DELETE. Returns name => value (nested for JSON).
 	 */
 	public static function body( $method = '', $content_type = '', $max = 1048576 ) {
-		$method = strtoupper( (string) ( '' !== $method ? $method : ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
-		$ct     = strtolower( (string) ( '' !== $content_type ? $content_type : ( $_SERVER['CONTENT_TYPE'] ?? '' ) ) );
+		$method = strtoupper( (string) ( '' !== $method ? $method : botvanguard_clean( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
+		$ct     = strtolower( (string) ( '' !== $content_type ? $content_type : botvanguard_clean( $_SERVER['CONTENT_TYPE'] ?? '' ) ) );
 		if ( ! in_array( $method, array( 'POST', 'PUT', 'PATCH', 'DELETE' ), true ) || false !== strpos( $ct, 'multipart/form-data' ) ) { return array(); }
 		if ( 'POST' === $method && false !== strpos( $ct, 'application/x-www-form-urlencoded' ) ) { return array(); } // already in $_POST.
 		$raw = @file_get_contents( 'php://input', false, null, 0, $max + 1 );
@@ -168,23 +168,23 @@ class Botvanguard_Waf {
 			$c = json_decode( (string) @file_get_contents( $config_file ), true );
 			if ( ! is_array( $c ) || empty( $c['mode'] ) || 'disabled' === $c['mode'] ) { return; }
 			define( 'SIDCRAFT_BOTSHIELD_WAF_DONE', 1 );
-			$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
-			if ( ! empty( $c['proxy'] ) ) { $ip = Botvanguard_Ranges::resolve_ip( $ip, (string) $c['proxy'], array( 'cf' => (string) ( $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '' ), 'xff' => (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ) ), (array) ( $c['proxy_trusted'] ?? array() ) ); }
+			$ip = botvanguard_clean( $_SERVER['REMOTE_ADDR'] ?? '' );
+			if ( ! empty( $c['proxy'] ) ) { $ip = Botvanguard_Ranges::resolve_ip( $ip, (string) $c['proxy'], array( 'cf' => botvanguard_clean( $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '' ), 'xff' => botvanguard_clean( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ) ), (array) ( $c['proxy_trusted'] ?? array() ) ); }
 			if ( '' !== $ip && ! empty( $c['trusted'] ) && class_exists( 'Botvanguard_Ranges' ) && Botvanguard_Ranges::in_list( $ip, (array) $c['trusted'] ) ) { return; }
-			$path = (string) parse_url( isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH );
+			$path = (string) parse_url( botvanguard_clean( $_SERVER['REQUEST_URI'] ?? '/' ), PHP_URL_PATH );
 			if ( false !== strpos( $path, 'wp-cron.php' ) ) { return; }
 			$files = array(); foreach ( $_FILES as $f ) { if ( ! is_array( $f ) || ! isset( $f['name'] ) ) { continue; } foreach ( (array) $f['name'] as $i => $n ) { $t = is_array( $f['tmp_name'] ) ? ( $f['tmp_name'][ $i ] ?? '' ) : ( $f['tmp_name'] ?? '' ); $files[ is_array( $n ) ? 'x' : (string) $n ] = is_string( $t ) ? $t : ''; } if ( ! is_array( $f['name'] ) ) { $files[ (string) $f['name'] ] = (string) ( $f['tmp_name'] ?? '' ); } }
 			$cookies = $_COOKIE; $has_login_cookie = false;
 			foreach ( array_keys( $cookies ) as $k ) { if ( 0 === strpos( (string) $k, 'wordpress_logged_in_' ) ) { $has_login_cookie = true; } }
-			$editor = $has_login_cookie && 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) && ( ( 0 === strpos( $path, '/wp-admin/' ) && ! preg_match( '#/admin-(?:ajax|post)\.php$#', $path ) ) || 0 === strpos( $path, '/wp-json/' ) || isset( $_GET['rest_route'] ) );
+			$editor = $has_login_cookie && 'GET' !== botvanguard_clean( $_SERVER['REQUEST_METHOD'] ?? '' ) && ( ( 0 === strpos( $path, '/wp-admin/' ) && ! preg_match( '#/admin-(?:ajax|post)\.php$#', $path ) ) || 0 === strpos( $path, '/wp-json/' ) || isset( $_GET['rest_route'] ) );
 			foreach ( $cookies as $k => $v ) { if ( 0 === strpos( (string) $k, 'wordpress_' ) || 0 === strpos( (string) $k, 'wp-settings' ) ) { unset( $cookies[ $k ] ); } }
 			$req = array(
 				'path' => $path, 'get' => $_GET, 'post' => $_POST, 'json' => self::body(), 'cookies' => $cookies, 'files' => $files,
-				'headers' => array( 'user-agent' => (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 'referer' => (string) ( $_SERVER['HTTP_REFERER'] ?? '' ), 'x-forwarded-for' => (string) ( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ), 'accept' => (string) ( $_SERVER['HTTP_ACCEPT'] ?? '' ) ),
+				'headers' => array( 'user-agent' => botvanguard_clean( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 'referer' => botvanguard_clean( $_SERVER['HTTP_REFERER'] ?? '' ), 'x-forwarded-for' => botvanguard_clean( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ), 'accept' => botvanguard_clean( $_SERVER['HTTP_ACCEPT'] ?? '' ) ),
 			);
 			$hit = self::inspect( $req, array( 'disabled' => $c['disabled'] ?? array(), 'allow' => $c['allow'] ?? array(), 'editor' => $editor, 'admin_fields' => self::admin_fields() ) );
 			if ( ! $hit ) { return; }
-			$line = botvanguard_json( array( 't' => time(), 'ip' => $ip, 'rule' => $hit['rule'], 'param' => substr( $hit['param'], 0, 80 ), 'p' => substr( $path, 0, 120 ), 'ua' => substr( (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'm' => 'learning' === $c['mode'] ? 'monitor' : 'block' ) );
+			$line = botvanguard_json( array( 't' => time(), 'ip' => $ip, 'rule' => botvanguard_clean( $hit['rule'] ), 'param' => substr( botvanguard_clean( $hit['param'] ), 0, 80 ), 'p' => substr( botvanguard_clean( $path ), 0, 120 ), 'ua' => substr( botvanguard_clean( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'm' => 'learning' === $c['mode'] ? 'monitor' : 'block' ) );
 			$log = $dir . '/waf-log.jsonl';
 			if ( ! is_file( $log ) || filesize( $log ) < 262144 ) { @file_put_contents( $log, $line . "\n", FILE_APPEND | LOCK_EX ); }
 			if ( 'learning' === $c['mode'] && ! in_array( $hit['rule'], (array) ( $c['critical'] ?? array() ), true ) ) { return; }
@@ -199,6 +199,9 @@ class Botvanguard_Waf {
 		return array( 'title', 'blocks', 'template', 'styles', 'settings', 'instance', 'attributes', 'raw', 'rendered', 'content', 'post_content', 'excerpt', 'post_excerpt', 'comment_content', 'newcontent', 'description', 'html', 'text', 'value', 'post_title', 'data', 'customized', 'wp_customize', 'meta', 'metakeyselect', 'metavalue', 'tax_input', 'option_page', 'widget-text', 'widget-custom_html', 'sidebars', 'sidebar', 'page_options', 'code', 'css', 'custom_css' );
 	}
 }
+
+/** Keeps printable ASCII only: for request data that is compared or written to the firewall log. Works without WordPress. */
+function botvanguard_clean( $v ) { return preg_replace( '/[^\x20-\x7E]/', '', is_scalar( $v ) ? (string) $v : '' ); }
 
 /** json_encode without needing WordPress. */
 function botvanguard_json( $v ) { return json_encode( $v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR ); }

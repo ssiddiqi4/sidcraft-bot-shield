@@ -44,7 +44,6 @@ class Botvanguard_Hardening {
 			'cloak_on'       => 0,           // fetch pages as a browser, Googlebot, a phone and a visitor from Google, and compare them (daily).
 			'cloak_alert'    => 1,
 			'base_on'        => 1,           // keep a compressed clean copy of watched plugin and theme code files.
-			'reinf_restore'  => 1,           // after a clean-up: put a file back by itself when it changes again.
 			'int_on'         => 0,           // watch plugin, theme and core files for changes.
 			'int_alert'      => 1,
 			'vuln_on'        => 0,           // look up known vulnerabilities (WPScan).
@@ -71,7 +70,7 @@ class Botvanguard_Hardening {
 		$ip_ok = function ( $l ) { return (bool) Botvanguard_Ranges::parse( $l ); };
 		$o['proxy_trusted'] = self::lines( $in['proxy_trusted'] ?? '', $ip_ok );
 		$o['learn_days']    = max( 0, min( 30, (int) ( $in['learn_days'] ?? 7 ) ) );
-		foreach ( array( 'learn_critical', 'hdr_nosniff', 'hdr_hsts', 'hdr_hsts_sub', 'hdr_csp_report', 'no_file_edit', 'pk_login', 'captcha_open', 'activity_on', 'alert_admin', 'alert_country', 'int_on', 'int_alert', 'vuln_on', 'cloak_on', 'cloak_alert', 'base_on', 'reinf_restore' ) as $k ) { $o[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
+		foreach ( array( 'learn_critical', 'hdr_nosniff', 'hdr_hsts', 'hdr_hsts_sub', 'hdr_csp_report', 'no_file_edit', 'pk_login', 'captcha_open', 'activity_on', 'alert_admin', 'alert_country', 'int_on', 'int_alert', 'vuln_on', 'cloak_on', 'cloak_alert', 'base_on' ) as $k ) { $o[ $k ] = empty( $in[ $k ] ) ? 0 : 1; }
 		$xf = $in['hdr_xfo'] ?? 'off'; $o['hdr_xfo'] = in_array( $xf, array( 'off', 'SAMEORIGIN', 'DENY' ), true ) ? $xf : 'off';
 		$rp = (string) ( $in['hdr_referrer'] ?? '' ); $o['hdr_referrer'] = in_array( $rp, array( 'off', 'no-referrer', 'same-origin', 'strict-origin', 'strict-origin-when-cross-origin', 'origin-when-cross-origin' ), true ) ? $rp : 'strict-origin-when-cross-origin';
 		$o['hdr_hsts_days'] = max( 1, min( 730, (int) ( $in['hdr_hsts_days'] ?? 180 ) ) );

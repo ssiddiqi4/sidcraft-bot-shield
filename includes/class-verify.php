@@ -6,7 +6,7 @@ class Botvanguard_Verify {
 
 	/** @return string pass|fail|unknown */
 	public static function check( $ip, $suffixes ) {
-		$key = 'sbs_v_' . md5( $ip . '|' . implode( ',', $suffixes ) );
+		$key = 'botvanguard_v_' . md5( $ip . '|' . implode( ',', $suffixes ) );
 		$hit = get_transient( $key );
 		if ( is_string( $hit ) ) { return $hit; }
 		$host = apply_filters( 'sidcraft_botshield_rdns', null, $ip );

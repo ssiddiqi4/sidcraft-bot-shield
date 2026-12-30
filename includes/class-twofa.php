@@ -18,7 +18,7 @@ class Botvanguard_TwoFa {
 	}
 
 	public static function off_notice() {
-		if ( current_user_can( 'manage_options' ) ) { echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Sidcraft BotVanguard: two-factor login is switched OFF by the emergency switch.', 'sidcraft-botvanguard' ) . '</strong> ' . esc_html__( 'Remove the SIDCRAFT_BOTSHIELD_DISABLE_2FA line from wp-config.php, or delete wp-content/sidcraft-botshield-disable-2fa, to turn it back on.', 'sidcraft-botvanguard' ) . '</p></div>'; }
+		if ( botvanguard_notice_screen() && current_user_can( 'manage_options' ) ) { echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Sidcraft BotVanguard: two-factor login is switched OFF by the emergency switch.', 'sidcraft-botvanguard' ) . '</strong> ' . esc_html__( 'Remove the SIDCRAFT_BOTSHIELD_DISABLE_2FA line from wp-config.php, or delete wp-content/sidcraft-botshield-disable-2fa, to turn it back on.', 'sidcraft-botvanguard' ) . '</p></div>'; }
 	}
 
 	public static function init() {
@@ -128,7 +128,7 @@ class Botvanguard_TwoFa {
 			wp_send_json_success( Botvanguard_WebAuthn::request_options( $ch, (array) get_user_meta( $user->ID, 'sbs2fa_passkeys', true ) ) );
 		}
 		if ( 'pk_finish' === $op && in_array( 'passkey', $methods, true ) && ! empty( $s['pk'] ) ) {
-			$in = json_decode( isset( $_POST['assertion'] ) ? (string) wp_unslash( $_POST['assertion'] ) : '', true ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON from the browser; every field is verified cryptographically
+			$in = json_decode( isset( $_POST['assertion'] ) ? sanitize_textarea_field( wp_unslash( $_POST['assertion'] ) ) : '', true ); // JSON text from the browser; every field is verified cryptographically below.
 			 $creds = (array) get_user_meta( $user->ID, 'sbs2fa_passkeys', true );
 			$res = is_array( $in ) ? Botvanguard_WebAuthn::verify_assertion( $in, Botvanguard_WebAuthn::unb64u( $s['pk'] ), $creds ) : new WP_Error( 'sbs_pk', 'Bad response.' );
 			unset( $s['pk'] ); self::save( $token, $s );
@@ -245,7 +245,7 @@ class Botvanguard_TwoFa {
 		$all = $methods; if ( get_user_meta( $user->ID, 'sbs2fa_recovery', true ) ) { $all[] = 'recovery'; }
 		$action = esc_url( site_url( 'wp-login.php?action=sbs2fa', 'login_post' ) );
 		if ( ! headers_sent() ) { nocache_headers(); header( 'Content-Type: text/html; charset=UTF-8' ); header( 'X-Robots-Tag: noindex' ); }
-		echo '<!DOCTYPE html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Two-step login', 'sidcraft-botvanguard' ) . '</title><style>body{background:#f0f0f1;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#3c434a;margin:0}.c{max-width:360px;margin:8vh auto;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.04);padding:26px 24px}h1{font-size:20px;margin:0 0 6px}p{margin:8px 0}.e{border-left:4px solid #d63638;background:#fcf0f1;padding:8px 12px;margin:12px 0}.n{border-left:4px solid #00a32a;background:#edfaef;padding:8px 12px;margin:12px 0}input[type=text]{width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.2em;text-align:center;padding:8px;border:1px solid #8c8f94;border-radius:4px}button{font:inherit;background:#2271b1;color:#fff;border:1px solid #2271b1;border-radius:3px;padding:8px 14px;cursor:pointer;margin-top:10px}button.s{background:#f6f7f7;color:#2271b1;border-color:#2271b1}.t{margin-top:16px;font-size:13px}.t a{color:#2271b1;text-decoration:none;margin-right:10px;white-space:nowrap;display:inline-block}.t a.on{font-weight:600;color:#1d2327}</style></head><body><div class="c"><h1>' . esc_html__( 'Check your second step', 'sidcraft-botvanguard' ) . '</h1><p>' . esc_html( sprintf( /* translators: %s: user name */ __( 'Hello %s. Confirm that it is you.', 'sidcraft-botvanguard' ), $user->display_name ) ) . '</p>';
+		echo '<!DOCTYPE html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Two-step login', 'sidcraft-botvanguard' ) . '</title>'; Botvanguard_Assets::print_style( 'botvanguard-2fa-page', 'body{background:#f0f0f1;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#3c434a;margin:0}.c{max-width:360px;margin:8vh auto;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 3px rgba(0,0,0,.04);padding:26px 24px}h1{font-size:20px;margin:0 0 6px}p{margin:8px 0}.e{border-left:4px solid #d63638;background:#fcf0f1;padding:8px 12px;margin:12px 0}.n{border-left:4px solid #00a32a;background:#edfaef;padding:8px 12px;margin:12px 0}input[type=text]{width:100%;box-sizing:border-box;font-size:22px;letter-spacing:.2em;text-align:center;padding:8px;border:1px solid #8c8f94;border-radius:4px}button{font:inherit;background:#2271b1;color:#fff;border:1px solid #2271b1;border-radius:3px;padding:8px 14px;cursor:pointer;margin-top:10px}button.s{background:#f6f7f7;color:#2271b1;border-color:#2271b1}.t{margin-top:16px;font-size:13px}.t a{color:#2271b1;text-decoration:none;margin-right:10px;white-space:nowrap;display:inline-block}.t a.on{font-weight:600;color:#1d2327}' ); echo '</head><body><div class="c"><h1>' . esc_html__( 'Check your second step', 'sidcraft-botvanguard' ) . '</h1><p>' . esc_html( sprintf( /* translators: %s: user name */ __( 'Hello %s. Confirm that it is you.', 'sidcraft-botvanguard' ), $user->display_name ) ) . '</p>';
 		if ( '' !== $error ) { echo '<div class="e">' . esc_html( $error ) . '</div>'; }
 		if ( '' !== $notice ) { echo '<div class="n">' . esc_html( $notice ) . '</div>'; }
 		echo '<form method="post" action="' . $action . '" id="sbs-f">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
@@ -266,11 +266,10 @@ class Botvanguard_TwoFa {
 
 	private static function passkey_login_js( $token ) {
 		$cfg = wp_json_encode( array( 'url' => site_url( 'wp-login.php?action=sbs2fa', 'login_post' ), 'token' => $token ) );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $cfg is wp_json_encode() output and the rest is a fixed script.
-		echo '<script>(function(){var C=' . $cfg . ';function d(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer}function e(b){var a=new Uint8Array(b),s="";for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}' .
+		Botvanguard_Assets::print_script( 'botvanguard-2fa-passkey', '(function(){var C=' . $cfg . ';function d(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer}function e(b){var a=new Uint8Array(b),s="";for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}' .
 			'var m=document.getElementById("sbs-pk-msg");function err(t){m.style.display="block";m.textContent=t}function post(op,x){var p=new URLSearchParams();p.set("sbs_token",C.token);p.set("op",op);for(var k in x||{})p.set(k,x[k]);return fetch(C.url,{method:"POST",credentials:"same-origin",body:p}).then(function(r){return r.json()})}' .
 			'function go(){if(!window.PublicKeyCredential){err("This browser does not support passkeys.");return}post("pk_begin").then(function(r){if(!r.success)throw new Error(r.data.message);var o=r.data;o.challenge=d(o.challenge);o.allowCredentials=o.allowCredentials.map(function(c){return{type:c.type,id:d(c.id)}});return navigator.credentials.get({publicKey:o})}).then(function(c){var x=c.response;return post("pk_finish",{assertion:JSON.stringify({id:e(c.rawId),clientDataJSON:e(x.clientDataJSON),authenticatorData:e(x.authenticatorData),signature:e(x.signature)})})}).then(function(r){if(!r.success)throw new Error(r.data.message);location.href=r.data.redirect}).catch(function(x){err(x.message||"Passkey failed")})}' .
-			'document.getElementById("sbs-pk").addEventListener("click",go);setTimeout(go,300)})();</script>';
+			'document.getElementById("sbs-pk").addEventListener("click",go);setTimeout(go,300)})();' );
 	}
 
 	// ---------- required roles ----------
@@ -294,7 +293,7 @@ class Botvanguard_TwoFa {
 	}
 
 	public static function notice() {
-		if ( ! is_user_logged_in() ) { return; }
+		if ( ! is_user_logged_in() || ! botvanguard_notice_screen() ) { return; }
 		$u = wp_get_current_user();
 		if ( self::required_for( $u ) && ! self::user_methods( $u->ID ) && Botvanguard_LoginSettings::methods_enabled() ) {
 			$left = (int) Botvanguard_LoginSettings::get( 'tfa_since' ) + (int) Botvanguard_LoginSettings::get( 'tfa_grace' ) * DAY_IN_SECONDS - time();

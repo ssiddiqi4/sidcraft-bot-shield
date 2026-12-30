@@ -31,9 +31,9 @@ class Botvanguard_Admin {
 	/** Own menu in the WordPress dashboard, with one entry per screen. */
 	public static function menu() {
 		$labels = array( 'dashboard' => __( 'Dashboard', 'sidcraft-botvanguard' ), 'settings' => __( 'Bots', 'sidcraft-botvanguard' ), 'firewall' => __( 'Firewall', 'sidcraft-botvanguard' ), 'ddos' => __( 'DDoS', 'sidcraft-botvanguard' ), 'login' => __( 'Login', 'sidcraft-botvanguard' ), 'hardening' => __( 'Hardening', 'sidcraft-botvanguard' ), 'scan' => __( 'Scan', 'sidcraft-botvanguard' ), 'activity' => __( 'Activity', 'sidcraft-botvanguard' ), 'response' => __( 'Response', 'sidcraft-botvanguard' ), 'log' => __( 'Blocked log', 'sidcraft-botvanguard' ) );
-		add_menu_page( 'Sidcraft BotVanguard', 'Sidcraft BotVanguard', 'manage_options', 'botvanguard', array( __CLASS__, 'page' ), 'dashicons-shield', 81 );
+		add_menu_page( 'Sidcraft BotVanguard', 'Sidcraft BotVanguard', botvanguard_cap(), 'botvanguard', array( __CLASS__, 'page' ), 'dashicons-shield', 81 );
 		foreach ( $labels as $tab => $label ) {
-			add_submenu_page( 'botvanguard', 'Sidcraft BotVanguard: ' . $label, $label, 'manage_options', 'dashboard' === $tab ? 'botvanguard' : 'botvanguard-' . $tab, array( __CLASS__, 'page' ) );
+			add_submenu_page( 'botvanguard', 'Sidcraft BotVanguard: ' . $label, $label, botvanguard_cap(), 'dashboard' === $tab ? 'botvanguard' : 'botvanguard-' . $tab, array( __CLASS__, 'page' ) );
 		}
 	}
 
@@ -57,7 +57,7 @@ class Botvanguard_Admin {
 			if ( isset( $m[ $k ] ) ) { echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $m[ $k ] ) . '</p></div>'; }
 		}
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check.
-		if ( 0 !== strpos( $page, 'botvanguard' ) || ! current_user_can( 'manage_options' ) ) { return; }
+		if ( 0 !== strpos( $page, 'botvanguard' ) || ! current_user_can( botvanguard_cap() ) ) { return; }
 		if ( 'monitor' === Botvanguard_Settings::get( 'mode' ) ) {
 			echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Monitor mode:', 'sidcraft-botvanguard' ) . '</strong> ' . esc_html__( 'nothing is blocked yet. The list below shows what would be blocked. When it looks right, switch to “Block”.', 'sidcraft-botvanguard' ) . '</p></div>';
 		}
@@ -66,7 +66,7 @@ class Botvanguard_Admin {
 	private static function opt( $name ) { return esc_attr( Botvanguard_Settings::OPTION . $name ); }
 
 	public static function page() {
-		if ( ! current_user_can( 'manage_options' ) ) { return; }
+		if ( ! current_user_can( botvanguard_cap() ) ) { return; }
 		$s = Botvanguard_Settings::all(); $O = Botvanguard_Settings::OPTION;
 		$tab = self::current_tab();
 		$base = admin_url( 'admin.php?page=botvanguard' );
@@ -95,7 +95,7 @@ class Botvanguard_Admin {
 			$names = array(); foreach ( $g['bots'] as $info ) { $names[ $info[0] ] = 1; }
 			echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[allow][' . esc_attr( $gk ) . ']" value="1" ' . checked( ! empty( $s['allow'][ $gk ] ), true, false ) . '> <strong>' . esc_html( $g['label'] ) . '</strong></label><br><span class="description">' . esc_html( implode( ', ', array_keys( $names ) ) ) . '</span></p>';
 		}
-		echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[verify]" value="1" ' . checked( ! empty( $s['verify'] ), true, false ) . '> ' . esc_html__( 'Check that Google, Bing, Apple, Yahoo, Yandex and Baidu are genuine (their address must belong to them). Fake ones are blocked.', 'sidcraft-botvanguard' ) . '</label></p>';
+		echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[verify]" value="1" ' . checked( ! empty( $s['verify'] ), true, false ) . '> ' . esc_html__( 'Check that Google, Bing, Apple, Yahoo, Yandex and Baidu are genuine (their address must belong to them). Fake ones are blocked. Off by default: it sends the address of each visitor that claims to be one of them to your server’s DNS resolver (a reverse lookup).', 'sidcraft-botvanguard' ) . '</label></p>';
 		echo '<p class="description">' . esc_html__( 'AI crawlers are recognised by name only, because most AI companies do not publish a way to prove who they are. Anyone can claim such a name, so a determined scraper could pretend to be one.', 'sidcraft-botvanguard' ) . '</p></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Block', 'sidcraft-botvanguard' ) . '</th><td>';
 		foreach ( Botvanguard_Catalog::blocked() as $gk => $g ) {
@@ -178,7 +178,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function allow_save() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_allow' );
 		Botvanguard_Settings::set_allow( isset( $_POST['ip_allow'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ip_allow'] ) ) : '' );
 		set_transient( 'sidcraft_botshield_notice_ok', __( 'The never-block list was saved.', 'sidcraft-botvanguard' ), 60 );
@@ -266,7 +266,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function act() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_act' );
 		$act = isset( $_GET['act'] ) ? sanitize_key( wp_unslash( $_GET['act'] ) ) : '';
 		$ip  = isset( $_GET['ip'] ) ? sanitize_text_field( wp_unslash( $_GET['ip'] ) ) : '';
@@ -274,7 +274,7 @@ class Botvanguard_Admin {
 		$valid = '' !== Botvanguard_Ranges::pack( $ip );
 		if ( 'allow' === $act && $valid ) {
 			Botvanguard_Settings::remove_line( 'ip_block', $ip ); Botvanguard_Settings::add_line( 'ip_allow', $ip );
-			Botvanguard_Bans::remove( $ip ); delete_transient( 'sbs_rate_' . md5( $ip ) );
+			Botvanguard_Bans::remove( $ip ); delete_transient( 'botvanguard_rate_' . md5( $ip ) );
 		} elseif ( 'block' === $act && $valid ) {
 			Botvanguard_Settings::remove_line( 'ip_allow', $ip ); Botvanguard_Settings::add_line( 'ip_block', $ip );
 		} elseif ( 'allow_ua' === $act && strlen( $tok ) >= 3 ) {
@@ -310,7 +310,7 @@ class Botvanguard_Admin {
 		echo '</tbody></table>';
 		echo '<h2>' . esc_html__( 'Back up before you change anything', 'sidcraft-botvanguard' ) . '</h2>';
 		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Download a copy of these files and keep it somewhere safe. If a change ever locks you out, you can upload the copy again over FTP. wp-config.php contains your database password and secret keys: keep the copy private and never send it to anyone.', 'sidcraft-botvanguard' ) . '</p><p>';
-		foreach ( array( 'htaccess' => __( 'Back up .htaccess', 'sidcraft-botvanguard' ), 'config' => __( 'Back up wp-config.php', 'sidcraft-botvanguard' ), 'phpini' => __( 'Back up php.ini', 'sidcraft-botvanguard' ), 'userini' => __( 'Back up .user.ini', 'sidcraft-botvanguard' ) ) as $k => $l ) {
+		foreach ( array( 'htaccess' => __( 'Back up .htaccess', 'sidcraft-botvanguard' ), 'config' => __( 'Back up wp-config.php (keys, salts and passwords removed)', 'sidcraft-botvanguard' ), 'phpini' => __( 'Back up php.ini', 'sidcraft-botvanguard' ), 'userini' => __( 'Back up .user.ini', 'sidcraft-botvanguard' ) ) as $k => $l ) {
 			echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sidcraft_botshield_backup&file=' . $k ), 'sidcraft_botshield_backup' ) ) . '">' . esc_html( $l ) . '</a> ';
 		}
 		echo '</p>';
@@ -328,7 +328,7 @@ class Botvanguard_Admin {
 
 	// ---- WordPress dashboard widget ----
 	public static function dash_setup() {
-		if ( current_user_can( 'manage_options' ) ) { wp_add_dashboard_widget( 'sidcraft_botshield_widget', 'Sidcraft BotVanguard', array( __CLASS__, 'dash_widget' ) ); }
+		if ( current_user_can( botvanguard_cap() ) ) { wp_add_dashboard_widget( 'sidcraft_botshield_widget', 'Sidcraft BotVanguard', array( __CLASS__, 'dash_widget' ) ); }
 	}
 
 	public static function dash_widget() {
@@ -350,7 +350,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function csv() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_csv' );
 		$type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '';
 		$types = Botvanguard_Log::types(); if ( ! isset( $types[ $type ] ) ) { $type = ''; }
@@ -399,7 +399,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function recovery_create() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_recovery' );
 		$key = wp_generate_password( 32, false, false );
 		update_option( 'sidcraft_botshield_recovery', Botvanguard_Guard::recovery_hash( $key ), false );
@@ -409,7 +409,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function lists_now() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_lists' );
 		Botvanguard_Lists::update();
 		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard' ) );
@@ -417,7 +417,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function geodb() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_geodb' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : '';
 		if ( 'remove' === $do ) { if ( Botvanguard_Lists::mmdb_exists() ) { wp_delete_file( Botvanguard_Lists::mmdb_path() ); } }
@@ -439,7 +439,14 @@ class Botvanguard_Admin {
 	}
 
 
-	/** Download a copy of .htaccess, wp-config.php, php.ini or .user.ini (administrators only, with a nonce). */
+	/** wp-config.php without its secrets: the keys and salts, the database password and the database user are replaced by a marker, so a copy kept elsewhere cannot be used to forge a login. */
+	private static function redact_config( $text ) {
+		$names = 'AUTH_KEY|SECURE_AUTH_KEY|LOGGED_IN_KEY|NONCE_KEY|AUTH_SALT|SECURE_AUTH_SALT|LOGGED_IN_SALT|NONCE_SALT|DB_PASSWORD|DB_USER';
+		$text = (string) preg_replace( '/(define\s*\(\s*([\'"])(?:' . $names . ')\2\s*,\s*)(?:\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', '$1\'***removed by BotVanguard: copy it from your host or generate new keys***\'', $text );
+		return $text;
+	}
+
+	/** Download a copy of .htaccess, php.ini or .user.ini, or wp-config.php without its secrets (administrators only, with a nonce). */
 	public static function backup() {
 		if ( ! current_user_can( 'manage_options' ) || ( is_multisite() && ! is_super_admin() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_backup' );
@@ -459,13 +466,15 @@ class Botvanguard_Admin {
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'Content-Disposition: attachment; filename="' . $name . '-' . gmdate( 'Ymd-His' ) . ( 'config' === $which ? '.php' : '' ) . '.txt"' );
-		header( 'Content-Length: ' . (int) filesize( $path ) );
-		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- streams the file the administrator asked to download.
+		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the file the administrator asked to download.
+		if ( 'config' === $which ) { $text = self::redact_config( $text ); }
+		header( 'Content-Length: ' . strlen( $text ) );
+		echo $text; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a plain-text download, sent as text/plain with nosniff; secret values are removed first.
 		exit;
 	}
 
 	public static function test() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_test' );
 		$ua = isset( $_POST['ua'] ) ? sanitize_text_field( wp_unslash( $_POST['ua'] ) ) : '';
 		$ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
@@ -479,7 +488,7 @@ class Botvanguard_Admin {
 	}
 
 	public static function clear() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_clear' );
 		Botvanguard_Log::clear();
 		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard&tab=log' ) );

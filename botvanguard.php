@@ -3,7 +3,7 @@
  * Plugin Name:       Sidcraft BotVanguard
  * Plugin URI:        https://github.com/ssiddiqi4/sidcraft-bot-shield
  * Description:       Lets search engines and AI assistants (Google, Bing, Apple, ChatGPT, Claude, Perplexity, Copilot and more) in, and blocks scrapers, scripts, scanners and fake bots. Also blocks countries, IP ranges, VPNs and Tor, with a web application firewall, two-factor login, a custom login address and a malware scanner.
- * Version:           1.14.4
+ * Version:           1.14.5
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Suhaib Siddiqi
@@ -47,9 +47,22 @@ if ( botvanguard_old_plugins() ) {
 	return;
 }
 
-define( 'BOTVANGUARD_VERSION', '1.14.4' );
+define( 'BOTVANGUARD_VERSION', '1.14.5' );
 define( 'BOTVANGUARD_FILE', __FILE__ );
 define( 'BOTVANGUARD_DIR', plugin_dir_path( __FILE__ ) );
+
+/** The capability needed to change settings or touch files: administrators on a single site, super administrators on a network (these settings and actions reach shared files and every site). */
+function botvanguard_cap() { return is_multisite() ? 'manage_network_options' : 'manage_options'; }
+/** Notices are shown only where they matter: this plugin's own screens, the Dashboard, the Plugins page and the user's profile. Never on every dashboard page. */
+function botvanguard_notice_screen() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen ) { return false; }
+	return in_array( $screen->id, array( 'dashboard', 'plugins', 'profile', 'plugins-network', 'dashboard-network' ), true ) || false !== strpos( $screen->id, 'botvanguard' );
+}
+foreach ( array( 'botvanguard_ddos_group', 'sidcraft_botshield_fw_group', 'sidcraft_botshield_group', 'sidcraft_botshield_hard_group', 'sidcraft_botshield_login_group', 'sidcraft_botshield_scan_group' ) as $botvanguard_group ) {
+	add_filter( 'option_page_capability_' . $botvanguard_group, 'botvanguard_cap' );
+}
+unset( $botvanguard_group );
 
 require_once __DIR__ . '/includes/class-catalog.php';
 require_once __DIR__ . '/includes/class-countries.php';
@@ -70,6 +83,7 @@ require_once __DIR__ . '/includes/class-waf.php';
 require_once __DIR__ . '/includes/class-fwsettings.php';
 require_once __DIR__ . '/includes/class-guard.php';
 require_once __DIR__ . '/includes/class-firewall.php';
+require_once __DIR__ . '/includes/class-assets.php';
 require_once __DIR__ . '/includes/class-ddos.php';
 require_once __DIR__ . '/includes/class-scansettings.php';
 require_once __DIR__ . '/includes/class-scanner.php';

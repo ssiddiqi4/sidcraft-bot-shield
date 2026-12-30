@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.4
+Stable tag: 1.14.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,13 +32,13 @@ Most of the traffic that hits a small site is not people. Some of it you want: s
 * **Attack tools** such as sqlmap, Nikto, WPScan and Nuclei.
 * **Visitors that send no browser name at all.**
 * **Attack probes:** requests for `/shell`, `/.env`, `/phpmyadmin`, `/.git` and similar. The address that sent one is banned for a while.
-* **Fake bots:** a visitor that says it is Googlebot, Bingbot, Applebot, Yahoo, Yandex or Baidu is checked through DNS. If the address does not belong to that company, it is blocked.
+* **Fake bots (optional, off by default):** when you turn on “Check that the search engines are genuine”, a visitor that says it is Googlebot, Bingbot, Applebot, Yahoo, Yandex or Baidu is checked through DNS. If the address does not belong to that company, it is blocked.
 
 == Installation ==
 
 1. Upload the plugin and activate it.
 2. Open Sidcraft BotVanguard in the WordPress menu (it has its own Dashboard).
-3. Leave it in Monitor mode for a few days and look at Recent activity.
+3. Leave the bot rules in Monitor mode for a few days and look at Recent activity.
 4. When the list looks right, choose Block and save.
 
 If your site is behind Cloudflare, choose Cloudflare in "Is your site behind Cloudflare or another proxy?" so that visitors' real addresses are used.
@@ -90,7 +90,7 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Recovery codes** for when a phone or key is lost, and a reset button for administrators.
 * **Choose which roles must use it,** with a grace period to set it up. Anyone can also turn it on for themselves under Users > Profile.
 * Wrong codes count as failed logins, so the lockout rules apply. After 5 wrong codes the login starts over.
-* Works with the normal login page and with the custom login address. REST API, XML-RPC and application passwords are not affected.
+* Works with the normal login page and with the custom login address. The REST API and XML-RPC are not affected. Application passwords have no second step, so by default they keep working for users with two-factor login; in Hardening you can choose to turn them off for those users.
 
 **Custom login address**
 * Move the login page from /wp-login.php and /wp-admin to an address only you know, for example example.com/mysecret.
@@ -105,7 +105,7 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Unblock:** from the list of blocked addresses, from the email link, or, if you blocked yourself, with the "Email me an unlock link" button that a blocked visitor sees.
 
 **Malware scan**
-* **Core files:** compares every WordPress file with the official version and reports changed, missing and unknown files. Repair restores the official file.
+* **Core files:** compares every WordPress file with the official version and reports changed, missing and unknown files. To fix one, reinstall WordPress from Dashboard > Updates.
 * **Plugin files:** compares plugins from WordPress.org with the official version.
 * **Malware and backdoors:** looks for web shells, hidden or encoded code, code that runs visitor input, hacked .htaccess files, and PHP in the uploads folder. Hidden PHP inside images is checked too.
 * **Posts, pages and comments:** hidden iframes, hidden links, scripts that hide their code, spam links.
@@ -113,21 +113,21 @@ Also included: country, address, VPN and Tor rules; a web application firewall (
 * **Updates and abandoned plugins:** out-of-date WordPress, plugins and themes; plugins not updated for 2 years or removed from WordPress.org.
 * **Weak passwords** of administrators and editors; low disk space; old PHP version.
 * **Scan types** (quick, standard, high sensitivity, custom), file size and time limits, excluded paths, daily or weekly schedule, email alerts.
-* **Works on any host:** the scan runs in short steps and continues in the background. For each result you can view the file, repair it, delete it, ignore it or mark it as fixed.
+* **Works on any host:** the scan runs in short steps and continues in the background. For each result you can view the file, move it to quarantine (and put it back), ignore it or mark it as fixed. The plugin never rewrites plugin, theme or core files.
 * Files that match WordPress.org are trusted and skipped by the malware check, which keeps false alarms low.
 
 **Response: for a site that may be hacked (new in 1.14)**
-* **Line-by-line repair.** The file watch keeps a compressed clean copy of every plugin, theme and mu-plugin code file. When one changes, "Show changes" lists exactly which lines were added, marks the blocks that look malicious, and can remove only those blocks (your own edits stay) or put the whole clean copy back. The file before the repair is kept, so it can be undone, and a result that is not valid PHP is refused. For files from WordPress.org with no saved copy, the official file is used. A copy saved when a file was already infected is not clean; the screen says where the comparison comes from.
+* **Line-by-line view of changes.** The file watch keeps a compressed clean copy of every plugin, theme and mu-plugin code file. When one changes, “Show changes” lists exactly which lines were added and marks the blocks that look malicious. It only shows the difference: it does not change any file. To fix a file, reinstall the plugin or theme, or restore it from a backup.
 * **Cloaking check.** Once a day (or on demand) your home page and a few posts and pages are opened as a normal browser, a visitor from Google, a phone visitor from Google, Googlebot and an AI crawler. Redirects, links, frames and scripts that only some visitors get, hidden links, a different title and big text differences are listed and emailed.
 * **Where did they come from?** From the flagged files, their dates, the plugin or theme they sit in (and its known vulnerabilities and updates), the activity log around the first bad file and weak spots such as no two-factor login, a probable way in is listed. It is a list of likely causes, not proof.
 * **After the clean-up.** A checklist (update, administrators, passwords, log everyone out, delete application passwords, change the secret keys, ask your host) and a ready-to-send note for your host.
-* **30-day reinfection watch.** Cleaned files and the files attackers rewrite to come back (index.php, .htaccess, wp-config.php, the theme's functions.php, mu-plugins) are compared every five minutes. A file that changes again is put back and you are alerted. If it is put back three times in a day, something outside WordPress is rewriting it, and you are told to call your host.
+* **30-day reinfection watch.** Quarantined files and the files attackers rewrite to come back (index.php, .htaccess, wp-config.php, the theme's functions.php, mu-plugins) are compared every five minutes. If one changes again, you are alerted by email. Nothing is restored automatically.
 * **Security readiness** on the Dashboard shows what is switched off, and **Holiday mode** turns on blocking, the enforcing firewall, the file watch, clean copies, the cloaking check, a daily scan and instant alerts for a busy period, then puts every setting back.
 * **Alert channels.** Every alert can also go to a second address and to a Slack, Discord or Teams web address.
 * **What it cannot do:** malware that lives only in server memory or outside your site folder cannot be seen or stopped by a plugin. The watch detects the signs (a file rewritten right after each restore) and tells you to ask your host.
 
 **Safe by design**
-* **Monitor mode first.** After installing, nothing is blocked. The plugin only lists what it would block, so you can check the list before you switch to blocking.
+* **Monitor mode first.** After installing, the bot rules block nothing: the plugin only lists what it would block, so you can check the list before you switch to blocking. The only part that can switch itself on is DDoS attack mode (below); choose Off in the DDoS tab if you never want that.
 * **People are never blocked** because of their browser: anything that looks like a normal browser passes. Logged-in users, your own addresses and the server itself are always allowed.
 * **Only page requests** are checked for browser names. Forms, payment webhooks, apps and the REST API keep working.
 * **Your own lists:** add names to allow or block, and addresses that must never be blocked.
@@ -206,7 +206,7 @@ When the attack is over, remove the line or delete the file. Then log in and ope
 
 = Can it switch on by itself? =
 
-Yes. In Sidcraft BotVanguard > DDoS the default is Automatic: if the whole site gets more than 600 requests in one minute, attack mode starts and stays on for 30 minutes. Change the numbers to fit your normal traffic. You can also start it by hand for 30 minutes up to 24 hours, or set it to Always on.
+Only if you leave it on. In Sidcraft BotVanguard > DDoS the default is Automatic (choose Off to never start by itself): if the whole site gets more than 600 requests in one minute, attack mode starts and stays on for 30 minutes. Change the numbers to fit your normal traffic. You can also start it by hand for 30 minutes up to 24 hours, or set it to Always on.
 
 = Will payments, forms and webhooks still work in attack mode? =
 
@@ -222,7 +222,7 @@ No. Sidcraft BotVanguard protects your WordPress site from floods of web request
 
 = Does it slow my site down? =
 
-The checks happen early and take a fraction of a millisecond. Genuine search-engine bots are checked once through DNS and the answer is remembered for a day.
+The checks happen early and take a fraction of a millisecond. If you turn on the optional genuine-bot check, a visitor that claims to be a search engine is checked once through DNS and the answer is remembered for a day.
 
 == Privacy ==
 
@@ -232,25 +232,25 @@ When a request is blocked or flagged, the plugin keeps the visitor's IP address,
 
 By default this plugin contacts no external service about your visitors.
 
-* **DNS lookup (always, only for visitors claiming to be Google, Bing, Apple, Yahoo, Yandex or Baidu):** the plugin asks the visitor's network for the name of the address (reverse DNS) and checks that it resolves back. No site data is sent.
+* **DNS lookup (off by default; only if you turn on “Check that the search engines are genuine”, and only for visitors claiming to be Google, Bing, Apple, Yahoo, Yandex or Baidu):** the plugin asks the visitor's network for the name of the address (reverse DNS) and checks that it resolves back. No site data is sent.
 * **Tor exit list (only if "Block Tor" is on):** once a day the plugin downloads https://check.torproject.org/torbulkexitlist from the Tor Project. No data is sent. Privacy: https://www.torproject.org/about/privacy_policy/
 * **VPN and hosting lists (only if those options are on):** once a day the plugin downloads public lists from https://raw.githubusercontent.com/X4BNet/lists_vpn (GitHub). Only your server's address is visible to GitHub. Terms: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
 * **proxycheck.io (only if you turn on the live check and enter a key):** the visitor's IP address and your key are sent to https://proxycheck.io once per address per week to ask whether it is a VPN or proxy. Terms: https://proxycheck.io/terms Privacy: https://proxycheck.io/privacy
-* **AbuseIPDB (only if you turn on "AbuseIPDB" in the Firewall tab and enter your key):** the visitor's IP address and your API key are sent to https://api.abuseipdb.com once per address per day (or the number of hours you choose) to ask for its abuse score. Verified search engine crawlers are not sent. Terms: https://www.abuseipdb.com/terms Privacy: https://www.abuseipdb.com/privacy
+* **AbuseIPDB (only if you turn on "AbuseIPDB" in the Firewall tab and enter your key):** the visitor's IP address and your API key are sent to https://api.abuseipdb.com once per address per day (or the number of hours you choose) to ask for its abuse score. Verified search engine crawlers are not sent. Service: https://www.abuseipdb.com Privacy: https://www.abuseipdb.com/privacy
 * **abuse.ch MalwareBazaar (only if you turn on "Known-malware lookup" in the Scan tab and enter your own Auth-Key):** the SHA-256 fingerprint (not the file) of a file the scan already flagged is sent to https://mb-api.abuse.ch, at most 30 files per scan. abuse.ch provides this free of charge for personal and non-commercial use under its fair-use rules; business or commercial use may need a paid abuse.ch licence, which you must obtain from abuse.ch yourself. Terms: https://abuse.ch/terms-of-use/
 * **Country database:** a file you upload yourself; it is read on your server and nothing is sent.
 
-* **WordPress.org (scan; only when you run or schedule a scan):** the plugin asks api.wordpress.org for the official checksums of your WordPress version and for update and plugin information, downloads.wordpress.org for the official checksums of your plugins, and (only when you click Repair) core.svn.wordpress.org or plugins.svn.wordpress.org for the official copy of one file. Your WordPress version, locale, and the names and versions of your plugins are sent, as WordPress itself does when it checks for updates. Privacy: https://wordpress.org/about/privacy/
+* **WordPress.org (scan; only when you run or schedule a scan):** the plugin asks api.wordpress.org for the official checksums of your WordPress version and for update and plugin information, downloads.wordpress.org for the official checksums of your plugins. Your WordPress version, locale, and the names and versions of your plugins are sent, as WordPress itself does when it checks for updates. Privacy: https://wordpress.org/about/privacy/
 * **Pwned Passwords (only if you turn on "Block passwords that appeared in data breaches"):** the first 5 characters of the SHA-1 hash of a password are sent to https://api.pwnedpasswords.com/range/ when an administrator logs in or a password is set. The password itself never leaves your site. Terms: https://haveibeenpwned.com/API/v3
 * **Twilio (only if you turn on text-message codes and enter your Twilio details):** the user's phone number and the code are sent to https://api.twilio.com to deliver the text message. Privacy: https://www.twilio.com/legal/privacy
 * **Passkeys** are handled by the visitor's browser and device. Nothing is sent to a third party.
 * **Your own site:** the scan sends requests to your own website address to check whether backup or log files can be downloaded. The cloaking check (if you turn it on or run it) opens your own pages with different browser names and a Google referrer; nothing leaves your server except the requests to your own address.
-* **WordPress.org (Show changes and repair):** to compare or repair a plugin, theme or core file with no saved clean copy, the file is downloaded from core.svn.wordpress.org, plugins.svn.wordpress.org or themes.svn.wordpress.org. Only the file path and version are in the request.
+* **WordPress.org (Show changes):** to compare a plugin, theme or core file with no saved clean copy, when you open it, the file is downloaded from core.svn.wordpress.org, plugins.svn.wordpress.org or themes.svn.wordpress.org. Only the file path and version are in the request.
 * **Alert web address (only if you enter one):** the text of each security alert is posted to the https address you chose (for example a Slack, Discord or Teams incoming webhook).
 
 Downloaded lists and the uploaded database are stored in wp-content/uploads/sidcraft-bot-shield/ (protected from direct access).
 * **CAPTCHA (only if you turn it on):** the visitor's browser loads the provider's script and the answer is checked with the provider you choose: Cloudflare Turnstile (challenges.cloudflare.com, [privacy](https://www.cloudflare.com/privacypolicy/)), hCaptcha (hcaptcha.com, [privacy](https://www.hcaptcha.com/privacy)) or Google reCAPTCHA (google.com/recaptcha, [privacy](https://policies.google.com/privacy)). The visitor's address and the CAPTCHA answer are sent when a login, registration, password reset or comment form is submitted.
-* **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes are sent to wpscan.com once a week ([terms](https://wpscan.com/terms-and-conditions), [privacy](https://wpscan.com/privacy)).
+* **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes are sent to wpscan.com once a week ([wpscan.com](https://wpscan.com)).
 
 == Other plugins from the same author ==
 
@@ -267,6 +267,18 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.5 =
+* Security: the wp-config.php backup no longer contains the secret keys, salts, database user or database password.
+* Security: the plugin no longer writes to plugin, theme or core files. The "Repair" and "Restore clean copy" buttons, the undo list and the automatic restoring of the reinfection watch were removed. "Show changes" now only shows the difference; a changed file is fixed by reinstalling or from a backup. The reinfection watch still alerts you.
+* Change: the check that search engines are genuine is off by default (it sends visitor addresses to your DNS resolver). A failed lookup no longer counts as proven.
+* Change: scripts and styles are printed with the WordPress script and style functions. The passkey sign-in request now has a nonce.
+* Change: on a network (multisite) only super administrators can change settings or use the file tools.
+* Change: notices only show on the Dashboard, the Plugins page, your profile and this plugin's screens.
+* Change: settings exports also leave out the MalwareBazaar key, SMTP login and the alert web address unless you choose to include secrets.
+* Fix: the bans table used a reserved SQL word as a column name; it is renamed (existing bans are kept) and the table version is saved only after the tables exist.
+* Fix: request data written to the firewall log is cleaned first; the custom-login 404 uses the theme's 404 template; storage keys use a longer prefix.
+* Readme: the Monitor mode, DDoS and application-password descriptions no longer contradict each other; dead links removed.
 
 = 1.14.4 =
 * Fix: installing the new sidcraft-botvanguard folder next to the old botvanguard folder caused a fatal error on activation. The second copy now stays switched off and shows a notice asking you to delete the older one.

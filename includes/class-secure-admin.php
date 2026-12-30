@@ -23,7 +23,7 @@ class Botvanguard_SecureAdmin {
 		register_setting( 'sidcraft_botshield_scan_group', Botvanguard_ScanSettings::OPTION, array( 'type' => 'array', 'sanitize_callback' => array( 'Botvanguard_ScanSettings', 'sanitize' ), 'default' => Botvanguard_ScanSettings::defaults() ) );
 	}
 
-	private static function cap() { if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); } }
+	private static function cap() { if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); } }
 	private static function back( $tab, $args = array() ) { wp_safe_redirect( add_query_arg( array_merge( array( 'page' => 'botvanguard', 'tab' => $tab ), $args ), admin_url( 'admin.php' ) ) ); exit; }
 	private static function box( $title, $body_cb ) { echo '<div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:14px 18px;margin:14px 0"><h2 style="margin-top:0">' . esc_html( $title ) . '</h2>'; call_user_func( $body_cb ); echo '</div>'; }
 
@@ -194,7 +194,7 @@ class Botvanguard_SecureAdmin {
 	/** Remove every kind of block for one address. */
 	public static function lift( $ip ) {
 		Botvanguard_Bans::remove( $ip );
-		foreach ( array( 'sbs_lf_', 'sbs_fp_', 'sbs_wafn_', 'sbs_rc_', 'sbs_nf_', 'sbs_rate_' ) as $p ) { delete_transient( $p . md5( $ip ) ); }
+		foreach ( array( 'botvanguard_lf_', 'botvanguard_fp_', 'botvanguard_wafn_', 'botvanguard_rc_', 'botvanguard_nf_', 'botvanguard_rate_' ) as $p ) { delete_transient( $p . md5( $ip ) ); }
 	}
 
 	/** The unblock link in the email: only works for a logged-in administrator and a valid signature. */
@@ -334,10 +334,9 @@ class Botvanguard_SecureAdmin {
 		$out = array();
 		if ( '' !== $x['rel'] && '' !== Botvanguard_Scanner::safe_path( $x['rel'] ) ) { $out[] = '<a href="' . esc_url( add_query_arg( array( 'tab' => 'scan', 'view' => $id ), $base ) ) . '">' . esc_html__( 'View file', 'sidcraft-botvanguard' ) . '</a>'; }
 		if ( '' !== $x['rel'] && in_array( $x['type'], array( 'malware', 'plugin_modified', 'plugin_unknown', 'core_modified', 'core_missing', 'plugin_missing' ), true ) && ( Botvanguard_Baseline::eligible( $x['rel'] ) || Botvanguard_Scanner::is_core_path( $x['rel'] ) ) ) { $out[] = '<a href="' . esc_url( add_query_arg( 'bv_diff', rawurlencode( $x['rel'] ), admin_url( 'admin.php?page=botvanguard-response' ) ) ) . '">' . esc_html__( 'Show changes', 'sidcraft-botvanguard' ) . '</a>'; }
-		if ( ! empty( $x['extra']['repair'] ) ) { $out[] = $act( 'repair', __( 'Repair (restore the official file)', 'sidcraft-botvanguard' ), __( 'Replace this file with the official copy from WordPress.org?', 'sidcraft-botvanguard' ) ); }
 		if ( in_array( $x['type'], array( 'malware', 'upload_php', 'image_php', 'config_file', 'core_unknown', 'plugin_unknown' ), true ) && '' !== $x['rel'] ) {
 			if ( '' === Botvanguard_Scanner::removal_block( $x ) ) { $out[] = $act( 'quarantine', __( 'Quarantine (can be undone)', 'sidcraft-botvanguard' ), __( 'Move this file out of the site into quarantine? You can put it back from the Quarantine list. If it is part of your theme or a plugin the site may stop working until you restore it.', 'sidcraft-botvanguard' ) ); }
-			elseif ( 'malware' === $x['type'] && Botvanguard_Scanner::is_core_path( $x['rel'] ) ) { $out[] = '<em>' . esc_html__( 'Core file: use Repair on the matching “core file was modified” result', 'sidcraft-botvanguard' ) . '</em>'; }
+			elseif ( 'malware' === $x['type'] && Botvanguard_Scanner::is_core_path( $x['rel'] ) ) { $out[] = '<em>' . esc_html__( 'Core file: reinstall WordPress from Dashboard → Updates', 'sidcraft-botvanguard' ) . '</em>'; }
 		}
 		if ( ! empty( $x['extra']['post'] ) ) { $out[] = '<a href="' . esc_url( get_edit_post_link( (int) $x['extra']['post'], 'raw' ) ) . '">' . esc_html__( 'Edit post', 'sidcraft-botvanguard' ) . '</a>'; }
 		if ( ! empty( $x['extra']['comment'] ) ) { $out[] = '<a href="' . esc_url( admin_url( 'comment.php?action=editcomment&c=' . (int) $x['extra']['comment'] ) ) . '">' . esc_html__( 'Edit comment', 'sidcraft-botvanguard' ) . '</a>'; }
@@ -445,7 +444,6 @@ class Botvanguard_SecureAdmin {
 		elseif ( 'purge' === $act ) { $err = Botvanguard_Scanner::purge_file( $id ); }
 		elseif ( 'quarantine_all' === $act ) { list( $m, $x ) = Botvanguard_Scanner::quarantine_all(); set_transient( 'sidcraft_botshield_notice_ok', sprintf( /* translators: 1: files moved 2: files that could not be moved */ __( '%1$d files were moved to quarantine. %2$d could not be moved.', 'sidcraft-botvanguard' ), $m, $x ), 60 ); }
 		elseif ( 'purge_all' === $act ) { $n = Botvanguard_Scanner::purge_all(); set_transient( 'sidcraft_botshield_notice_ok', sprintf( /* translators: %d: number of files */ _n( '%d quarantined file was deleted.', '%d quarantined files were deleted.', $n, 'sidcraft-botvanguard' ), $n ), 60 ); }
-		elseif ( 'repair' === $act ) { $err = Botvanguard_Scanner::repair_file( $id ); }
 		if ( '' !== $err ) { set_transient( 'sidcraft_botshield_notice', $err, 60 ); self::back( 'scan' ); }
 		self::back( 'scan', array( 'sbs_ok' => 1 ) );
 	}

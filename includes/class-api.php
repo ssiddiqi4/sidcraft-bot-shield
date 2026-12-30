@@ -6,7 +6,7 @@ class Botvanguard_Api {
 	/** Answers are cached for a week (a failed lookup for ten minutes) so each address is sent at most once. */
 	public static function is_proxy( $ip, $key ) {
 		if ( '' === Botvanguard_Ranges::pack( $ip ) || ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) { return false; }
-		$k = 'sbs_api_' . md5( $ip );
+		$k = 'botvanguard_api_' . md5( $ip );
 		$c = get_transient( $k );
 		if ( false !== $c ) { return 'yes' === $c; }
 		$res = wp_safe_remote_get( 'https://proxycheck.io/v2/' . rawurlencode( $ip ) . '?vpn=1&key=' . rawurlencode( $key ), array( 'timeout' => 2 ) );

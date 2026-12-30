@@ -26,7 +26,7 @@ class Botvanguard_LoginUrl {
 	public static function url( $scheme = null ) { return home_url( '/' . self::$slug . '/', $scheme ); }
 
 	private static function request_path() {
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; $p = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : ''; $p = (string) wp_parse_url( $uri, PHP_URL_PATH );
 		$base = (string) wp_parse_url( home_url(), PHP_URL_PATH ); if ( '' !== $base && 0 === strpos( $p, $base ) ) { $p = substr( $p, strlen( $base ) ); }
 		return trim( rawurldecode( $p ), '/' );
 	}
@@ -69,7 +69,8 @@ class Botvanguard_LoginUrl {
 		$wp_query->set_404(); status_header( 404 ); nocache_headers();
 		if ( ! defined( 'WP_USE_THEMES' ) ) { define( 'WP_USE_THEMES', true ); } // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- core constant the theme loader needs
 		add_filter( 'show_admin_bar', '__return_false' ); remove_action( 'wp_body_open', 'wp_admin_bar_render', 0 ); remove_action( 'wp_footer', 'wp_admin_bar_render', 1000 );
-		require ABSPATH . WPINC . '/template-loader.php';
+		$tpl = get_404_template(); // the theme's own 404 page.
+		if ( $tpl ) { include $tpl; } else { wp_die( esc_html__( 'Page not found.', 'sidcraft-botvanguard' ), '', array( 'response' => 404 ) ); }
 		exit;
 	}
 
@@ -80,7 +81,7 @@ class Botvanguard_LoginUrl {
 		$ip = Botvanguard_Guard::client_ip(); if ( '' === $ip ) { return; }
 		$trusted = Botvanguard_Settings::lines( 'ip_allow' ); if ( apply_filters( 'sidcraft_botshield_trust_loopback', true ) ) { $trusted = array_merge( $trusted, array( '127.0.0.1', '::1' ) ); }
 		if ( Botvanguard_Ranges::in_list( $ip, $trusted ) || Botvanguard_Bans::is_banned( $ip ) ) { return; }
-		$k = 'sbs_wu_' . $ip;
+		$k = 'botvanguard_wu_' . $ip;
 		if ( Botvanguard_Counter::hit( $k, (int) $s['url_minutes'] * MINUTE_IN_SECONDS ) < (int) $s['url_attempts'] ) { return; }
 		Botvanguard_Counter::reset( $k );
 		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';

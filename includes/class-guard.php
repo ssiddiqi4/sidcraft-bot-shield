@@ -14,16 +14,16 @@ class Botvanguard_Guard {
 
 	/** An administrator's address is remembered for a week so that a rule can never lock the owner out. */
 	public static function remember_admin( $ip ) {
-		if ( '' !== $ip && Botvanguard_Settings::get( 'remember_admin' ) ) { set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); }
+		if ( '' !== $ip && Botvanguard_Settings::get( 'remember_admin' ) ) { set_transient( 'botvanguard_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); }
 	}
 	/** An address an administrator used recently, an administrator's signed cookie (works from any address), or an address unlocked with the recovery link. */
 	public static function is_admin_ip( $ip ) {
-		if ( '' !== $ip && get_transient( 'sbs_rec_' . md5( $ip ) ) ) { return true; }
+		if ( '' !== $ip && get_transient( 'botvanguard_rec_' . md5( $ip ) ) ) { return true; }
 		if ( ! Botvanguard_Settings::get( 'remember_admin' ) ) { return false; }
-		return self::has_admin_cookie() || ( '' !== $ip && (bool) get_transient( 'sbs_adm_' . md5( $ip ) ) );
+		return self::has_admin_cookie() || ( '' !== $ip && (bool) get_transient( 'botvanguard_adm_' . md5( $ip ) ) );
 	}
 
-	const COOKIE = 'sbs_adm';
+	const COOKIE = 'botvanguard_adm';
 
 	private static function cookie_sign( $data ) { return hash_hmac( 'sha256', 'admcookie|' . $data, wp_salt( 'auth' ) ); }
 
@@ -47,7 +47,7 @@ class Botvanguard_Guard {
 		return $u instanceof WP_User && user_can( $u, 'manage_options' );
 	}
 	public static function remember_admin_login( $login, $user ) { if ( $user instanceof WP_User && user_can( $user, 'manage_options' ) ) { self::remember_admin( self::client_ip() ); if ( Botvanguard_Settings::get( 'remember_admin' ) ) { self::set_admin_cookie( $user->ID ); } } }
-	public static function remember_admin_visit() { if ( ! wp_doing_ajax() && current_user_can( 'manage_options' ) ) { $ip = self::client_ip(); if ( '' !== $ip && ! get_transient( 'sbs_adm_' . md5( $ip ) ) ) { self::remember_admin( $ip ); } if ( Botvanguard_Settings::get( 'remember_admin' ) && ! self::has_admin_cookie() ) { self::set_admin_cookie( get_current_user_id() ); } } }
+	public static function remember_admin_visit() { if ( ! wp_doing_ajax() && current_user_can( 'manage_options' ) ) { $ip = self::client_ip(); if ( '' !== $ip && ! get_transient( 'botvanguard_adm_' . md5( $ip ) ) ) { self::remember_admin( $ip ); } if ( Botvanguard_Settings::get( 'remember_admin' ) && ! self::has_admin_cookie() ) { self::set_admin_cookie( get_current_user_id() ); } } }
 
 	/** The visitor's IP address. Proxy headers are only trusted when the owner chose so. */
 	public static function client_ip() {
@@ -133,7 +133,11 @@ class Botvanguard_Guard {
 		if ( ! $blocked_by_owner ) {
 			foreach ( $welcome as $tok => $suffixes ) {
 				if ( '' === $tok || false === strpos( $ual, $tok ) ) { continue; }
-				if ( ! empty( $s['verify'] ) && is_array( $suffixes ) && '' !== $ip && 'fail' === Botvanguard_Verify::check( $ip, $suffixes ) ) { return $deny( 'fake_bot' ); }
+				if ( ! empty( $s['verify'] ) && is_array( $suffixes ) && '' !== $ip ) {
+					$v = Botvanguard_Verify::check( $ip, $suffixes );
+					if ( 'fail' === $v ) { return $deny( 'fake_bot' ); }
+					if ( 'unknown' === $v ) { break; } // the lookup gave no answer: the claim is not proven, so this visitor gets no welcome exemption.
+				}
 				if ( 'services' === ( $group[ $tok ] ?? '' ) || ! empty( $s['geo_bots_exempt'] ) || ! empty( $r['cron'] ) ) { return $ok; }
 				$welcome_hit = true; break;
 			}
@@ -192,7 +196,7 @@ class Botvanguard_Guard {
 		if ( isset( $_GET['sbs_unlock'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the signed link is the proof.
 			$ip = Botvanguard_Notify::check_unlock( sanitize_text_field( wp_unslash( $_GET['sbs_unlock'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			self::send_headers( $ip ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );
-			if ( $ip ) { Botvanguard_Bans::remove( $ip ); set_transient( 'sbs_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); foreach ( array( 'nf|', 'sbs_lf_', 'sbs_fp_', 'wafn|', 'rate|', 'rc|', 'sbs_uu_', 'sbs_wu_', 'sbs_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); } }
+			if ( $ip ) { Botvanguard_Bans::remove( $ip ); set_transient( 'botvanguard_adm_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS ); foreach ( array( 'nf|', 'botvanguard_lf_', 'botvanguard_fp_', 'wafn|', 'rate|', 'rc|', 'botvanguard_uu_', 'botvanguard_wu_', 'botvanguard_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); } }
 			echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html__( 'Unblock', 'sidcraft-botvanguard' ) . '</title></head><body style="font:16px/1.5 sans-serif;max-width:480px;margin:12vh auto;padding:0 16px"><p>' . esc_html( $ip ? sprintf( /* translators: %s: IP address */ __( 'The address %s is unblocked.', 'sidcraft-botvanguard' ), $ip ) : __( 'This unlock link is not valid any more.', 'sidcraft-botvanguard' ) ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Go to the site', 'sidcraft-botvanguard' ) . '</a></p></body></html>';
 			exit;
 		}
@@ -209,8 +213,8 @@ class Botvanguard_Guard {
 		$ok   = '' !== $hash && '' !== $ip && strlen( $key ) >= 20 && hash_equals( $hash, self::recovery_hash( $key ) );
 		if ( $ok ) {
 			Botvanguard_Bans::remove( $ip );
-			set_transient( 'sbs_rec_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS );
-			foreach ( array( 'nf|', 'sbs_lf_', 'sbs_fp_', 'wafn|', 'rate|', 'rc|', 'sbs_uu_', 'sbs_wu_', 'sbs_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); }
+			set_transient( 'botvanguard_rec_' . md5( $ip ), 1, 7 * DAY_IN_SECONDS );
+			foreach ( array( 'nf|', 'botvanguard_lf_', 'botvanguard_fp_', 'wafn|', 'rate|', 'rc|', 'botvanguard_uu_', 'botvanguard_wu_', 'botvanguard_pr_' ) as $p ) { Botvanguard_Counter::reset( $p . $ip ); }
 			if ( class_exists( 'Botvanguard_Activity' ) ) { Botvanguard_Activity::log( 'recovery', $ip ); }
 		}
 		self::send_headers( $ok ? 200 : 403, array( 'Content-Type: text/html; charset=UTF-8' ) );

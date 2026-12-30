@@ -8,7 +8,7 @@ class Botvanguard_Settings {
 		return array(
 			'mode'            => 'monitor', // monitor = log only; block = answer 403.
 			'allow'           => array( 'search' => 1, 'ai' => 1, 'social' => 1, 'monitor' => 1, 'services' => 1 ),
-			'verify'          => 1,        // prove that "Googlebot", "Bingbot", "Applebot"... are genuine through DNS.
+			'verify'          => 0,        // off until the owner turns it on (it sends visitor addresses to DNS resolvers): prove that "Googlebot", "Bingbot", "Applebot"... are genuine through DNS.
 			'block'           => array( 'seo' => 1, 'tools' => 1, 'attack' => 1 ),
 			'block_empty'     => 1,
 			'block_scanners'  => 1,

@@ -28,7 +28,7 @@ class Botvanguard_Readiness {
 			array( __( 'Malware scan runs on a schedule', 'sidcraft-botvanguard' ), 'off' !== $scan['schedule'] ? 'ok' : 'off', __( 'Schedule a daily scan.', 'sidcraft-botvanguard' ), $base . '-scan' ),
 			array( __( 'Scan results are emailed', 'sidcraft-botvanguard' ), ! empty( $scan['email_on'] ) ? 'ok' : 'off', __( 'Turn on the scan email so a problem is not found days later.', 'sidcraft-botvanguard' ), $base . '-scan' ),
 			array( __( 'Code files are watched for changes', 'sidcraft-botvanguard' ), $h['int_on'] ? 'ok' : 'off', __( 'Turn on “Watch code files for changes”.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
-			array( __( 'Clean copies are kept (line-by-line repair)', 'sidcraft-botvanguard' ), $h['int_on'] && $h['base_on'] ? 'ok' : 'off', __( 'Needs the file watch. The copies make a changed file repairable.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
+			array( __( 'Clean copies are kept (line-by-line comparison)', 'sidcraft-botvanguard' ), $h['int_on'] && $h['base_on'] ? 'ok' : 'off', __( 'Needs the file watch. The copies let you see exactly which lines of a changed file are new.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
 			array( __( 'Pages are compared as browser and Googlebot', 'sidcraft-botvanguard' ), $h['cloak_on'] ? 'ok' : 'off', __( 'Turn on the daily cloaking check.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
 			array( __( 'Activity log and security alerts', 'sidcraft-botvanguard' ), $h['activity_on'] && $h['alert_admin'] ? 'ok' : 'off', __( 'Turn on the activity log and the alert emails.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
 			array( __( 'A second way to receive alerts', 'sidcraft-botvanguard' ), ( is_email( $h['alert_email2'] ) || '' !== $h['alert_webhook'] ) ? 'ok' : 'warn', __( 'Add a second address or a Slack or Discord web address, so an alert is not left in one inbox.', 'sidcraft-botvanguard' ), $base . '-hardening' ),
@@ -150,7 +150,7 @@ class Botvanguard_Readiness {
 	public static function end_cron() { self::disable(); }
 
 	public static function action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_ready' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : ''; $msg = '';
 		if ( 'holiday_on' === $do ) { $d = isset( $_POST['days'] ) ? max( 0, min( 90, (int) $_POST['days'] ) ) : 14; $n = (int) self::enable( $d ); /* translators: %d: number of settings */ $msg = sprintf( _n( 'Holiday mode is on. %d setting was changed.', 'Holiday mode is on. %d settings were changed.', $n, 'sidcraft-botvanguard' ), $n ); }

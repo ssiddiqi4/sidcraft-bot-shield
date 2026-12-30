@@ -85,7 +85,7 @@ class Botvanguard_Vuln {
 	public static function open() { $o = array(); foreach ( self::data() as $k => $c ) { if ( ! empty( $c['vulns'] ) ) { $o[ $k ] = $c; } } return $o; }
 
 	public static function notice() {
-		if ( ! current_user_can( 'update_plugins' ) || ! Botvanguard_Hardening::get( 'vuln_on' ) ) { return; }
+		if ( ! botvanguard_notice_screen() || ! current_user_can( 'update_plugins' ) || ! Botvanguard_Hardening::get( 'vuln_on' ) ) { return; }
 		$o = self::open(); if ( ! $o ) { return; }
 		echo '<div class="notice notice-error"><p><strong>' . esc_html( sprintf( /* translators: %d: number of items */ _n( 'Sidcraft BotVanguard: %d installed item has a known vulnerability.', 'Sidcraft BotVanguard: %d installed items have known vulnerabilities.', count( $o ), 'sidcraft-botvanguard' ), count( $o ) ) ) . '</strong> <a href="' . esc_url( admin_url( 'admin.php?page=botvanguard-activity' ) ) . '">' . esc_html__( 'See which', 'sidcraft-botvanguard' ) . '</a></p></div>';
 	}

@@ -2,16 +2,15 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 /**
- * Clean copies, the line-by-line view of what changed, and repair that removes only the injected lines.
+ * Clean copies and the line-by-line view of what changed. This class only reads files and shows the difference; it never writes to a plugin, theme or core file.
  *
  * Every plugin, theme and mu-plugin code file (and the root .htaccess) that the file watch has recorded gets a compressed copy in the
  * protected data folder, as long as the file still matches its recorded fingerprint. When such a file changes later, the copy shows exactly
- * which lines were added, and "repair" can put the file back or take out only the lines that look malicious. For files from WordPress.org the
+ * which lines were added and which of them look malicious. For files from WordPress.org the
  * official file is used when no copy exists. A copy made when a file was already infected is not clean: the view says where it came from.
  */
 class Botvanguard_Baseline {
 	const CRON       = 'botvanguard_baseline';
-	const UNDO       = 'botvanguard_undo';
 	const MAX_FILE   = 2097152;    // bytes: bigger code files are not copied.
 	const MAX_TOTAL  = 209715200;  // bytes of compressed copies in all.
 	const BUDGET     = 10;         // seconds per step.
@@ -113,7 +112,7 @@ class Botvanguard_Baseline {
 
 	public static function official_copy( $rel ) {
 		$u = self::official_url( $rel ); if ( '' === $u ) { return null; }
-		$k = 'bv_off_' . md5( $u ); $c = get_transient( $k ); if ( is_string( $c ) ) { return $c; }
+		$k = 'botvanguard_off_' . md5( $u ); $c = get_transient( $k ); if ( is_string( $c ) ) { return $c; }
 		$r = wp_safe_remote_get( $u, array( 'timeout' => 20, 'limit_response_size' => 4 * MB_IN_BYTES ) );
 		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return null; }
 		$c = (string) wp_remote_retrieve_body( $r ); if ( strlen( $c ) < 400000 ) { set_transient( $k, $c, HOUR_IN_SECONDS ); }
@@ -185,61 +184,6 @@ class Botvanguard_Baseline {
 		return $out;
 	}
 
-	// ============================================================ repair
-	private static function parses( $rel, $code ) {
-		if ( 'php' !== self::kind( $rel ) || ! in_array( strtolower( pathinfo( $rel, PATHINFO_EXTENSION ) ), array( 'php', 'phtml', 'inc', 'php5', 'php7' ), true ) ) { return true; }
-		try { token_get_all( $code, TOKEN_PARSE ); return true; } catch ( \Throwable $e ) { return false; }
-	}
-
-	private static function write( $abs, $code ) {
-		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
-		if ( ! is_dir( dirname( $abs ) ) && ! wp_mkdir_p( dirname( $abs ) ) ) { return false; }
-		return $wp_filesystem && $wp_filesystem->put_contents( $abs, $code, FS_CHMOD_FILE );
-	}
-
-	/**
-	 * $mode: 'strip' (remove only the blocks that look malicious) or 'restore' (put the whole clean copy back).
-	 * Returns array( ok, message ). The version that was on disk is kept so the repair can be undone.
-	 */
-	public static function repair( $rel, $mode ) {
-		$rel = ltrim( (string) $rel, '/' ); $abs = self::target( $rel );
-		if ( '' === $abs ) { return array( false, __( 'This file cannot be repaired from here.', 'sidcraft-botvanguard' ) ); }
-		$src = self::source( $rel ); if ( ! $src ) { return array( false, __( 'There is no clean copy of this file to repair it from.', 'sidcraft-botvanguard' ) ); }
-		$cur = is_file( $abs ) ? (string) file_get_contents( $abs ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a code file of this site.
-		if ( 'strip' === $mode ) {
-			if ( null === $cur ) { return array( false, __( 'The file is missing. Use "Restore the clean copy".', 'sidcraft-botvanguard' ) ); }
-			$ops = self::analyse( $src[0], $cur, self::kind( $rel ) );
-			if ( null === $ops ) { return array( false, __( 'The file is too long to compare line by line. Use "Restore the clean copy".', 'sidcraft-botvanguard' ) ); }
-			$new = self::rebuild( $ops );
-			if ( $new === $cur ) { return array( false, __( 'No suspicious lines were found, so nothing was changed. Use "Restore the clean copy" to undo every change.', 'sidcraft-botvanguard' ) ); }
-		} else { $new = $src[0]; if ( $new === $cur ) { return array( false, __( 'The file already matches the clean copy.', 'sidcraft-botvanguard' ) ); } }
-		if ( ! self::parses( $rel, $new ) ) { return array( false, __( 'The repaired file would not be valid PHP, so nothing was changed. Restore the whole clean copy instead.', 'sidcraft-botvanguard' ) ); }
-		$undo = '';
-		if ( null !== $cur && self::gz_ok() ) {
-			wp_mkdir_p( self::udir() ); $undo = strtolower( wp_generate_password( 12, false ) );
-			if ( false === file_put_contents( self::udir() . $undo . '.gz', gzencode( $cur, 6 ) ) ) { return array( false, __( 'The undo copy could not be saved (permissions), so nothing was changed.', 'sidcraft-botvanguard' ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- our own data file.
-			$u = self::undo_list(); $u[ $undo ] = array( 'rel' => $rel, 'time' => time(), 'mode' => $mode );
-			foreach ( array_slice( array_keys( $u ), 0, max( 0, count( $u ) - 20 ) ) as $old ) { wp_delete_file( self::udir() . sanitize_key( $old ) . '.gz' ); unset( $u[ $old ] ); }
-			update_option( self::UNDO, $u, false );
-		}
-		if ( ! self::write( $abs, $new ) || (string) file_get_contents( $abs ) !== $new ) { return array( false, __( 'The file could not be written (permissions).', 'sidcraft-botvanguard' ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- verifying our own write.
-		Botvanguard_Activity::log( 'file_repair', $rel . ' (' . ( 'strip' === $mode ? 'suspicious lines removed' : 'clean copy restored' ) . ')' );
-		Botvanguard_Incident::note_cleanup( $rel, md5( $new ) );
-		return array( true, 'strip' === $mode ? __( 'The suspicious lines were removed. You can undo this below.', 'sidcraft-botvanguard' ) : __( 'The clean copy was restored. You can undo this below.', 'sidcraft-botvanguard' ) );
-	}
-
-	public static function undo_list() { $u = get_option( self::UNDO, array() ); return is_array( $u ) ? $u : array(); }
-
-	public static function undo( $id ) {
-		$id = sanitize_key( $id ); $u = self::undo_list(); if ( ! isset( $u[ $id ] ) || ! is_file( self::udir() . $id . '.gz' ) ) { return array( false, __( 'That undo copy is gone.', 'sidcraft-botvanguard' ) ); }
-		$abs = self::target( $u[ $id ]['rel'] ); if ( '' === $abs ) { return array( false, __( 'This file cannot be written from here.', 'sidcraft-botvanguard' ) ); }
-		$c = gzdecode( (string) file_get_contents( self::udir() . $id . '.gz' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- our own data file.
-		if ( ! is_string( $c ) || ! self::write( $abs, $c ) ) { return array( false, __( 'The file could not be written (permissions).', 'sidcraft-botvanguard' ) ); }
-		$rel = (string) $u[ $id ]['rel']; wp_delete_file( self::udir() . $id . '.gz' ); unset( $u[ $id ] ); update_option( self::UNDO, $u, false );
-		Botvanguard_Activity::log( 'file_repair', $rel . ' (earlier version put back)' );
-		return array( true, __( 'The earlier version of the file was put back.', 'sidcraft-botvanguard' ) );
-	}
-
 	// ============================================================ screen
 	private static function show_lines( $ops ) {
 		$html = ''; $shown = 0; $n = count( $ops );
@@ -259,12 +203,12 @@ class Botvanguard_Baseline {
 		return $html;
 	}
 
-	/** The change view for one file, with the repair buttons. $btn( do, label, class, confirm, extra ) draws a button. */
-	public static function view( $rel, $btn, $back ) {
+	/** The change view for one file (read only). */
+	public static function view( $rel, $back ) {
 		$rel = ltrim( (string) $rel, '/' ); $abs = self::target( $rel );
 		echo '<p><a href="' . esc_url( $back ) . '">&larr; ' . esc_html__( 'Back to the file changes', 'sidcraft-botvanguard' ) . '</a></p>';
 		echo '<h2 style="margin-top:0"><code>' . esc_html( $rel ) . '</code></h2>';
-		if ( '' === $abs ) { echo '<p>' . esc_html__( 'This file cannot be shown or repaired from here.', 'sidcraft-botvanguard' ) . '</p>'; return; }
+		if ( '' === $abs ) { echo '<p>' . esc_html__( 'This file cannot be shown from here.', 'sidcraft-botvanguard' ) . '</p>'; return; }
 		$cur = is_file( $abs ) ? (string) file_get_contents( $abs ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a code file of this site.
 		$src = self::source( $rel );
 		if ( ! $src ) {
@@ -273,31 +217,19 @@ class Botvanguard_Baseline {
 			$hits = Botvanguard_Scanner::quick_hits( $cur, self::kind( $rel ) );
 			if ( ! $hits ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'Nothing that looks malicious was found.', 'sidcraft-botvanguard' ) . '</strong></p>'; }
 			foreach ( $hits as $h ) { echo '<p><strong>' . esc_html__( 'Line', 'sidcraft-botvanguard' ) . ' ' . (int) $h[3] . ':</strong> ' . esc_html( $h[2] ) . '<br><code style="word-break:break-all">' . esc_html( $h[4] ) . '</code></p>'; }
-			echo '<p class="description">' . esc_html__( 'Edit the file by hand or restore it from a backup of your site.', 'sidcraft-botvanguard' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'Reinstall the plugin or theme from its source, or restore the file from a backup of your site.', 'sidcraft-botvanguard' ) . '</p>';
 			return;
 		}
 		echo '<p class="description">' . esc_html( sprintf( /* translators: %s: where the clean version comes from */ __( 'Compared with %s.', 'sidcraft-botvanguard' ), $src[1] ) ) . ( 'copy' === $src[2] ? ' ' . esc_html__( 'If the file was already infected when it was first recorded, the copy is not clean either.', 'sidcraft-botvanguard' ) : '' ) . '</p>';
-		if ( null === $cur ) { echo '<p><strong>' . esc_html__( 'The file is missing.', 'sidcraft-botvanguard' ) . '</strong></p>'; $btn( 'base_restore', __( 'Restore the clean copy', 'sidcraft-botvanguard' ), 'button button-primary', '', array( 'rel' => $rel ) ); return; }
+		if ( null === $cur ) { echo '<p><strong>' . esc_html__( 'The file is missing.', 'sidcraft-botvanguard' ) . '</strong></p>'; echo '<p>' . esc_html__( 'Reinstall the plugin or theme, or restore the file from a backup.', 'sidcraft-botvanguard' ) . '</p>'; return; }
 		$ops = self::analyse( $src[0], $cur, self::kind( $rel ) );
-		if ( null === $ops ) { echo '<p>' . esc_html__( 'The file is too long to show line by line.', 'sidcraft-botvanguard' ) . '</p>'; $btn( 'base_restore', __( 'Restore the clean copy', 'sidcraft-botvanguard' ), 'button', __( 'Replace this file with the clean copy? The present version is kept so you can undo it.', 'sidcraft-botvanguard' ), array( 'rel' => $rel ) ); return; }
+		if ( null === $ops ) { echo '<p>' . esc_html__( 'The file is too long to show line by line.', 'sidcraft-botvanguard' ) . '</p>'; echo '<p>' . esc_html__( 'Reinstall the plugin or theme, or restore the file from a backup.', 'sidcraft-botvanguard' ) . '</p>'; return; }
 		$chg = 0; $bad = 0; foreach ( $ops as $op ) { if ( 'chg' === $op[0] ) { $chg++; if ( ! empty( $op[3] ) ) { $bad++; } } }
 		if ( ! $chg ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'The file is the same as the clean copy.', 'sidcraft-botvanguard' ) . '</strong></p>'; return; }
 		/* translators: 1: number of changed blocks 2: number that look malicious */
 		echo '<p><strong>' . esc_html( sprintf( _n( '%1$d changed block, %2$d looks malicious.', '%1$d changed blocks, %2$d look malicious.', $chg, 'sidcraft-botvanguard' ), $chg, $bad ) ) . '</strong> <span class="description">' . esc_html__( 'Red lines were in the clean version, green lines are new.', 'sidcraft-botvanguard' ) . '</span></p>';
 		echo '<div style="font:12px/1.55 monospace;background:#f6f7f7;border:1px solid #dcdcde;padding:8px;max-height:480px;overflow:auto">' . self::show_lines( $ops ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every line is escaped in show_lines().
-		echo '<p style="margin-top:12px">';
-		if ( $bad ) { $btn( 'base_strip', sprintf( /* translators: %d: number of blocks */ _n( 'Remove only the %d suspicious block', 'Remove only the %d suspicious blocks', $bad, 'sidcraft-botvanguard' ), $bad ), 'button button-primary', __( 'Remove the suspicious lines and keep every other change? The present version is kept so you can undo it.', 'sidcraft-botvanguard' ), array( 'rel' => $rel ) ); }
-		$btn( 'base_restore', __( 'Restore the whole clean copy', 'sidcraft-botvanguard' ), $bad ? 'button' : 'button button-primary', __( 'Replace this file with the clean copy? Your own edits to it are lost. The present version is kept so you can undo it.', 'sidcraft-botvanguard' ), array( 'rel' => $rel ) );
-		echo '</p>';
-	}
-
-	public static function undo_box( $btn ) {
-		$u = self::undo_list(); if ( ! $u ) { return; }
-		echo '<h3>' . esc_html__( 'Undo a repair', 'sidcraft-botvanguard' ) . '</h3><table class="widefat striped"><tbody>';
-		foreach ( array_reverse( $u, true ) as $id => $e ) {
-			echo '<tr><td><code>' . esc_html( $e['rel'] ) . '</code></td><td>' . esc_html( human_time_diff( (int) $e['time'] ) . ' ' . __( 'ago', 'sidcraft-botvanguard' ) ) . '</td><td>'; $btn( 'base_undo', __( 'Put the earlier version back', 'sidcraft-botvanguard' ), 'button', __( 'Put the version from before the repair back?', 'sidcraft-botvanguard' ), array( 'id' => $id ) ); echo '</td></tr>';
-		}
-		echo '</tbody></table>';
+		echo '<p class="description" style="margin-top:12px">' . esc_html__( 'BotVanguard does not change this file. To fix it, reinstall the plugin or theme from Dashboard → Updates, or restore the file from a backup, or remove the lines marked as malicious by hand.', 'sidcraft-botvanguard' ) . '</p>';
 	}
 
 	/** Called by uninstall: remove copies. */

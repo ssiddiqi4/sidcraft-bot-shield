@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
  * reading and rewriting whole option arrays, and counts stay correct when requests overlap.
  */
 class Botvanguard_Db {
-	const VERSION = '3';
+	const VERSION = '4';
 	const OPT     = 'botvanguard_db';
 	const CRON    = 'botvanguard_db_prune';
 
@@ -24,6 +24,12 @@ class Botvanguard_Db {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		$c = $wpdb->get_charset_collate();
+		// Earlier versions named the ban-expiry column with a reserved SQL word; rename it before the table definition below is applied.
+		$bans = self::t( 'bans' );
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $bans ) ) ) === $bans && $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $bans, 'until' ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, once.
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX `until`', $bans ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- our own table, once.
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i CHANGE `until` `ban_until` int(10) unsigned NOT NULL DEFAULT 0', $bans ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- our own table, once.
+		}
 		dbDelta( 'CREATE TABLE ' . self::t( 'hits' ) . " (
 			k varchar(64) NOT NULL,
 			n int(10) unsigned NOT NULL DEFAULT 0,
@@ -53,12 +59,12 @@ class Botvanguard_Db {
 		) $c;" );
 		dbDelta( 'CREATE TABLE ' . self::t( 'bans' ) . " (
 			ip varchar(45) NOT NULL,
-			until int(10) unsigned NOT NULL DEFAULT 0,
+			ban_until int(10) unsigned NOT NULL DEFAULT 0,
 			reason varchar(255) NOT NULL DEFAULT '',
 			since int(10) unsigned NOT NULL DEFAULT 0,
 			host varchar(190) NOT NULL DEFAULT '',
 			PRIMARY KEY  (ip),
-			KEY until (until)
+			KEY ban_until (ban_until)
 		) $c;" );
 		dbDelta( 'CREATE TABLE ' . self::t( 'activity' ) . " (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -73,6 +79,9 @@ class Botvanguard_Db {
 			KEY ev (ev),
 			KEY uid (uid)
 		) $c;" );
+		foreach ( array( 'hits', 'log', 'stats', 'bans', 'activity' ) as $k ) { // record the version only when every table really exists, so a failed creation is tried again on the next load.
+			if ( self::t( $k ) !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::t( $k ) ) ) ) ) { return; } // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- checking our own tables.
+		}
 		self::migrate();
 		update_option( self::OPT, self::VERSION, true );
 	}
@@ -100,11 +109,11 @@ class Botvanguard_Db {
 				if ( ! is_array( $b ) ) { continue; }
 				$until = (int) ( $b['until'] ?? 0 );
 				if ( 0 !== $until && $until < time() ) { continue; }
-				$wpdb->replace( self::t( 'bans' ), array( 'ip' => substr( (string) $ip, 0, 45 ), 'until' => $until, 'reason' => substr( (string) ( $b['reason'] ?? '' ), 0, 255 ), 'since' => (int) ( $b['since'] ?? time() ), 'host' => substr( (string) ( $b['host'] ?? '' ), 0, 190 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->replace( self::t( 'bans' ), array( 'ip' => substr( (string) $ip, 0, 45 ), 'ban_until' => $until, 'reason' => substr( (string) ( $b['reason'] ?? '' ), 0, 255 ), 'since' => (int) ( $b['since'] ?? time() ), 'host' => substr( (string) ( $b['host'] ?? '' ), 0, 190 ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			}
 		}
 		if ( is_array( $perm ) ) {
-			foreach ( array_keys( $perm ) as $ip ) { $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (ip, until, reason, since) VALUES (%s, 0, %s, %d)', self::t( 'bans' ), substr( (string) $ip, 0, 45 ), 'Blocked for good', time() ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			foreach ( array_keys( $perm ) as $ip ) { $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (ip, ban_until, reason, since) VALUES (%s, 0, %s, %d)', self::t( 'bans' ), substr( (string) $ip, 0, 45 ), 'Blocked for good', time() ) ); } // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 		foreach ( array( 'sidcraft_botshield_log', 'sidcraft_botshield_stats', 'sidcraft_botshield_bans', 'sidcraft_botshield_perm' ) as $o ) { delete_option( $o ); }
 	}
@@ -112,7 +121,7 @@ class Botvanguard_Db {
 	public static function prune() {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE exp < %d', self::t( 'hits' ), time() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
-		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE until > 0 AND until < %d', self::t( 'bans' ), time() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE ban_until > 0 AND ban_until < %d', self::t( 'bans' ), time() ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE t < %d', self::t( 'log' ), time() - 30 * DAY_IN_SECONDS ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE d < %d', self::t( 'stats' ), (int) gmdate( 'Ymd', time() - 35 * DAY_IN_SECONDS ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$days = max( 7, (int) Botvanguard_Hardening::get( 'activity_days' ) );

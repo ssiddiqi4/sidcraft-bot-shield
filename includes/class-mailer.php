@@ -103,7 +103,7 @@ class Botvanguard_Mailer {
 
 	/** Save the values on the screen, send a test email with them and keep the server conversation for the result box. */
 	public static function test_action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to do this.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'You do not have permission to do this.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'sidcraft_botshield_mail_test', 'sbs_mail_nonce' );
 		$O  = Botvanguard_LoginSettings::OPTION;
 		$in = isset( $_POST[ $O ] ) && is_array( $_POST[ $O ] ) ? wp_unslash( $_POST[ $O ] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every key is cleaned in Botvanguard_LoginSettings::sanitize().

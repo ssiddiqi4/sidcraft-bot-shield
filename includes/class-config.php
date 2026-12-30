@@ -17,13 +17,14 @@ class Botvanguard_Config {
 		);
 	}
 
-	/** Keys that are secrets (API keys, tokens). They are only exported when the owner ticks the box. */
+	/** Keys that are secrets (API keys, tokens, passwords, web addresses that act as a password such as a Slack webhook). They are only exported when the owner ticks the box. */
 	private static function secrets() {
 		return array(
 			'settings' => array( 'vpn_api_key' ),
 			'firewall' => array( 'ab_key' ),
-			'login'    => array( 'twilio_sid', 'twilio_token', 'twilio_from' ),
-			'hardening' => array( 'captcha_secret', 'vuln_key' ),
+			'login'    => array( 'twilio_sid', 'twilio_token', 'twilio_from', 'smtp_user', 'smtp_pass' ),
+			'scan'     => array( 'mb_key' ),
+			'hardening' => array( 'captcha_secret', 'vuln_key', 'alert_webhook' ),
 		);
 	}
 

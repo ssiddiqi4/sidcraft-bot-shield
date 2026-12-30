@@ -96,10 +96,9 @@ class Botvanguard_HardAdmin {
 			echo '<p>' . esc_html__( 'and also to', 'sidcraft-botvanguard' ) . ' <input type="email" class="regular-text" name="' . $n . '[alert_email2]" value="' . esc_attr( $s['alert_email2'] ) . '" placeholder="' . esc_attr__( 'a second address (optional)', 'sidcraft-botvanguard' ) . '"></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo '<p>' . esc_html__( 'and post every alert to this web address (Slack, Discord, Teams)', 'sidcraft-botvanguard' ) . ' <input type="url" class="large-text code" name="' . $n . '[alert_webhook]" value="' . esc_attr( $s['alert_webhook'] ) . '" placeholder="https://hooks.slack.com/services/..."></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			echo wp_kses( $chk( 'int_on', __( 'Watch code files for changes (plugins, themes, WordPress folders, uploads) once a day', 'sidcraft-botvanguard' ) ), $kses );
-			echo wp_kses( $chk( 'base_on', __( 'Keep a compressed clean copy of watched plugin and theme code files, so a changed file can be compared and repaired line by line', 'sidcraft-botvanguard' ) ), $kses );
+			echo wp_kses( $chk( 'base_on', __( 'Keep a compressed clean copy of watched plugin and theme code files, so a changed file can be compared line by line', 'sidcraft-botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'cloak_on', __( 'Once a day, open your pages as a browser, Googlebot, a phone and a visitor from Google and compare them (finds cloaked spam and redirects)', 'sidcraft-botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'cloak_alert', __( 'Email me when the cloaking check finds a difference', 'sidcraft-botvanguard' ) ), $kses );
-			echo wp_kses( $chk( 'reinf_restore', __( 'After a clean-up, put a repaired file back by itself when it changes again', 'sidcraft-botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'int_alert', __( 'Email me when files changed and no WordPress update explains it', 'sidcraft-botvanguard' ) ), $kses );
 			echo wp_kses( $chk( 'vuln_on', __( 'Look up known vulnerabilities in WordPress, plugins and themes (WPScan)', 'sidcraft-botvanguard' ) ), $kses );
 			echo '<p>' . esc_html__( 'WPScan API token', 'sidcraft-botvanguard' ) . ' <input type="password" autocomplete="new-password" class="regular-text code" name="' . $n . '[vuln_key]" value="" placeholder="' . esc_attr( '' !== $s['vuln_key'] ? __( 'saved (leave blank to keep)', 'sidcraft-botvanguard' ) : '' ) . '"> <label><input type="checkbox" name="' . $n . '[vuln_key_clear]" value="1"> ' . esc_html__( 'remove', 'sidcraft-botvanguard' ) . '</label><br><span class="description">' . esc_html__( 'A free token (wpscan.com/api) allows about 25 lookups a day; the plugin uses at most 20 and remembers answers for a week. Plugin names and versions are sent to wpscan.com.', 'sidcraft-botvanguard' ) . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -177,7 +176,7 @@ class Botvanguard_HardAdmin {
 	}
 
 	public static function action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_hard' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : ''; $msg = ''; $tab = 'activity';
 		switch ( $do ) {

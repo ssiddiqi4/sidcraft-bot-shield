@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 /**
  * After a break-in: where the attacker probably came from, what to do after the clean-up, and a 30-day watch that catches the files
- * being infected again. Also the "Response" screen that holds these together with the cloaking check and the repair undo list.
+ * being infected again. Also the "Response" screen that holds these together with the cloaking check.
  */
 class Botvanguard_Incident {
 	const STATE = 'botvanguard_incident';
@@ -47,7 +47,7 @@ class Botvanguard_Incident {
 	}
 
 	/**
-	 * A clean-up happened (a repair, a quarantine, a core file restored): remember the clean state of that file and start or extend the
+	 * A clean-up happened (a quarantine): remember the clean state of that file and start or extend the
 	 * 30-day watch. $hash is '' for a file that was taken away.
 	 */
 	public static function note_cleanup( $rel, $hash = null ) {
@@ -70,15 +70,14 @@ class Botvanguard_Incident {
 		foreach ( $s['watch'] as $rel => $h ) {
 			$cur = self::hash( $rel ); if ( $cur === $h ) { continue; }
 			if ( ( $s['seen'][ $rel ] ?? '' ) === $cur ) { continue; } // already reported this state.
-			$s['restores'][ $rel ] = array_values( array_filter( (array) ( $s['restores'][ $rel ] ?? array() ), function ( $t ) use ( $now ) { return $t > $now - DAY_IN_SECONDS; } ) );
 			$did = '';
-			if ( 'wp-config.php' === $rel ) { $did = __( 'It cannot be repaired from here: check it and restore it from a backup if the change is not yours.', 'sidcraft-botvanguard' ); }
+			if ( 'wp-config.php' === $rel ) { $did = __( 'Check it and restore it from a backup if the change is not yours.', 'sidcraft-botvanguard' ); }
 			elseif ( '.htaccess' === $rel && '' !== $cur ) {
 				$txt = (string) file_get_contents( self::path( $rel ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a site file.
 				if ( ! Botvanguard_Scanner::quick_hits( $txt, 'ht' ) ) { $s['watch'][ $rel ] = $cur; continue; } // a plugin or you changed the rules: nothing wrong with them.
-				$did = self::try_repair( $s, $rel, 'strip' );
-			} elseif ( '' === $h ) { $did = __( 'The file was taken away on purpose and is back. It was not removed again.', 'sidcraft-botvanguard' ); }
-			else { $did = self::try_repair( $s, $rel, 'restore' ); }
+				$did = __( 'It now contains lines that look malicious. Open it from the file changes list and check it.', 'sidcraft-botvanguard' );
+			} elseif ( '' === $h ) { $did = __( 'The file was taken away on purpose and is back.', 'sidcraft-botvanguard' ); }
+			else { $did = __( 'It was changed. Open it from the file changes list to see which lines, and restore it from a backup if the change is not yours.', 'sidcraft-botvanguard' ); }
 			$s['seen'][ $rel ] = self::hash( $rel );
 			$alerts[] = $rel . "\n   " . $did;
 			self::log_line( $s, $rel . ': ' . $did );
@@ -89,21 +88,6 @@ class Botvanguard_Incident {
 			Botvanguard_Alert::send( '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] ' . __( 'A cleaned file changed again', 'sidcraft-botvanguard' ),
 				__( "Sidcraft BotVanguard is watching the files it cleaned. These changed again, which can mean the attacker still has a way in:\n\n", 'sidcraft-botvanguard' ) . implode( "\n", array_slice( $alerts, 0, 15 ) ) . "\n\n" . admin_url( 'admin.php?page=botvanguard-response' ) );
 		}
-	}
-
-	/** Put a changed file back, unless that has already happened three times today (then something else is rewriting it). Returns a sentence. */
-	private static function try_repair( &$s, $rel, $mode ) {
-		if ( ! Botvanguard_Hardening::get( 'reinf_restore' ) ) { return __( 'It was not restored because automatic restoring is off (Hardening tab).', 'sidcraft-botvanguard' ); }
-		$r = $s['restores'][ $rel ] ?? array();
-		if ( count( $r ) >= 3 ) {
-			$s['persistent'][ $rel ] = time();
-			return __( 'It was put back three times today and was changed again each time. Something outside WordPress, such as a process on the server, keeps rewriting it. Ask your host to scan the server.', 'sidcraft-botvanguard' );
-		}
-		$res = Botvanguard_Baseline::repair( $rel, $mode );
-		if ( ! $res[0] ) { return sprintf( /* translators: %s: reason */ __( 'It could not be restored: %s', 'sidcraft-botvanguard' ), $res[1] ); }
-		$s2 = self::state(); $s['watch'][ $rel ] = $s2['watch'][ $rel ] ?? self::hash( $rel ); // repair() updated the saved state; take it over.
-		$s['restores'][ $rel ][] = time();
-		return __( 'It was changed back to the clean version.', 'sidcraft-botvanguard' );
 	}
 
 	// ============================================================ where did they come from
@@ -204,7 +188,7 @@ class Botvanguard_Incident {
 		$m = get_transient( 'botvanguard_resp_msg' ); if ( $m ) { delete_transient( 'botvanguard_resp_msg' ); echo '<div class="notice notice-' . ( 0 === strpos( $m, '!' ) ? 'error' : 'success' ) . ' is-dismissible"><p>' . esc_html( ltrim( $m, '!' ) ) . '</p></div>'; }
 		$btn = function ( $do, $label, $class = 'button', $confirm = '', $extra = array() ) { self::btn( $do, $label, $class, $confirm, $extra ); };
 		$rel = isset( $_GET['bv_diff'] ) ? sanitize_text_field( wp_unslash( $_GET['bv_diff'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only view.
-		if ( '' !== $rel ) { self::box( __( 'File changes', 'sidcraft-botvanguard' ), function () use ( $rel, $btn, $base ) { Botvanguard_Baseline::view( $rel, $btn, $base . '-response' ); } ); return; }
+		if ( '' !== $rel ) { self::box( __( 'File changes', 'sidcraft-botvanguard' ), function () use ( $rel, $base ) { Botvanguard_Baseline::view( $rel, $base . '-response' ); } ); return; }
 		echo '<p class="description" style="max-width:980px">' . esc_html__( 'Tools for when you suspect a site was hacked, or want to catch it early: cloaked spam, the likely way in, what to do after the clean-up and a watch for the files being infected again. BotVanguard works inside WordPress and the site folder. Malware that runs in server memory needs your host.', 'sidcraft-botvanguard' ) . '</p>';
 		self::box( __( 'Cloaking check', 'sidcraft-botvanguard' ), function () use ( $btn ) { Botvanguard_Cloak::box( $btn ); } );
 
@@ -216,11 +200,10 @@ class Botvanguard_Incident {
 			$list = array_merge( (array) ( $r['changed'] ?? array() ), (array) ( $r['new'] ?? array() ), (array) ( $r['deleted'] ?? array() ) );
 			if ( ! $list ) { echo '<p style="color:#007a5a"><strong>' . esc_html__( 'No code files changed since the last check.', 'sidcraft-botvanguard' ) . '</strong></p>'; }
 			else {
-				echo '<p>' . esc_html__( 'Open a file to see exactly which lines changed and repair it.', 'sidcraft-botvanguard' ) . '</p><table class="widefat striped"><tbody>';
+				echo '<p>' . esc_html__( 'Open a file to see exactly which lines changed.', 'sidcraft-botvanguard' ) . '</p><table class="widefat striped"><tbody>';
 				foreach ( array_slice( $list, 0, 60 ) as $f ) { echo '<tr><td><code>' . esc_html( $f ) . '</code></td><td style="text-align:right"><a class="button" href="' . esc_url( add_query_arg( 'bv_diff', rawurlencode( $f ), $base . '-response' ) ) . '">' . esc_html__( 'Show changes', 'sidcraft-botvanguard' ) . '</a></td></tr>'; }
 				echo '</tbody></table>';
 			}
-			Botvanguard_Baseline::undo_box( $btn );
 		} );
 
 		self::box( __( 'Where did they come from?', 'sidcraft-botvanguard' ), function () use ( $btn ) {
@@ -258,12 +241,11 @@ class Botvanguard_Incident {
 			if ( self::watching() ) {
 				/* translators: 1: days left 2: number of files */
 				echo '<p style="color:#996800"><strong>' . esc_html( sprintf( __( 'Watching %2$d files for %1$d more days.', 'sidcraft-botvanguard' ), (int) ceil( ( $s['until'] - time() ) / DAY_IN_SECONDS ), count( $s['watch'] ) ) ) . '</strong> ' . esc_html__( 'Every five minutes (when the site gets visitors) the cleaned files and the files attackers rewrite to come back are compared with their clean state.', 'sidcraft-botvanguard' ) . '</p>';
-				if ( Botvanguard_Hardening::get( 'reinf_restore' ) ) { echo '<p class="description">' . esc_html__( 'A file that changes again is put back by itself. If that happens three times in a day, something outside WordPress is rewriting it, and you are told to call your host.', 'sidcraft-botvanguard' ) . '</p>'; }
 				foreach ( (array) $s['persistent'] as $rel => $t ) { echo '<p style="color:#b32d2e"><strong>' . esc_html( sprintf( /* translators: %s: file */ __( '%s keeps being rewritten from outside WordPress. Send the text above to your host.', 'sidcraft-botvanguard' ), $rel ) ) . '</strong></p>'; }
 				if ( $s['log'] ) { echo '<table class="widefat striped"><tbody>'; foreach ( array_reverse( $s['log'] ) as $l ) { echo '<tr><td style="width:150px">' . esc_html( wp_date( 'Y-m-d H:i', (int) $l[0] ) ) . '</td><td>' . esc_html( $l[1] ) . '</td></tr>'; } echo '</tbody></table>'; }
 				$btn( 'watch_stop', __( 'Stop the watch', 'sidcraft-botvanguard' ), 'button', __( 'Stop watching?', 'sidcraft-botvanguard' ) );
 			} else {
-				echo '<p>' . esc_html__( 'Starts by itself when you repair or quarantine a file here or in the Scan tab. You can also start it now: it records the present files as the clean state.', 'sidcraft-botvanguard' ) . '</p>';
+				echo '<p>' . esc_html__( 'Starts by itself when you quarantine a file in the Scan tab. You can also start it now: it records the present files as the clean state.', 'sidcraft-botvanguard' ) . '</p>';
 				$btn( 'watch_start', __( 'I cleaned up: start the 30-day watch', 'sidcraft-botvanguard' ), 'button button-primary', __( 'Start watching? The files as they are now count as clean.', 'sidcraft-botvanguard' ) );
 			}
 		} );
@@ -276,15 +258,12 @@ class Botvanguard_Incident {
 	}
 
 	public static function action() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_resp' );
 		$do = isset( $_POST['do'] ) ? sanitize_key( wp_unslash( $_POST['do'] ) ) : ''; $msg = ''; $rel = isset( $_POST['rel'] ) ? sanitize_text_field( wp_unslash( $_POST['rel'] ) ) : ''; $step = isset( $_POST['step'] ) ? sanitize_key( wp_unslash( $_POST['step'] ) ) : ''; $back = admin_url( 'admin.php?page=botvanguard-response' );
 		switch ( $do ) {
 			case 'cloak_run': Botvanguard_Cloak::start(); $msg = Botvanguard_Cloak::running() ? __( 'The check started and continues in the background.', 'sidcraft-botvanguard' ) : __( 'The check finished.', 'sidcraft-botvanguard' ); break;
 			case 'way_in': set_transient( 'botvanguard_way_in', self::analyse(), DAY_IN_SECONDS ); $msg = __( 'Done. The probable ways in are listed below.', 'sidcraft-botvanguard' ); break;
-			case 'base_strip': case 'base_restore':
-				$r = Botvanguard_Baseline::repair( $rel, 'base_strip' === $do ? 'strip' : 'restore' ); $msg = ( $r[0] ? '' : '!' ) . $r[1]; if ( $r[0] ) { delete_option( 'botvanguard_integrity_sent' ); } $back = add_query_arg( 'bv_diff', rawurlencode( $rel ), $back ); break;
-			case 'base_undo': $id = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : ''; $r = Botvanguard_Baseline::undo( $id ); $msg = ( $r[0] ? '' : '!' ) . $r[1]; break;
 			case 'step_done': case 'step_undo': if ( isset( self::steps()[ $step ] ) ) { $s = self::state(); if ( 'step_done' === $do ) { $s['steps'][ $step ] = time(); } else { unset( $s['steps'][ $step ] ); } self::save( $s ); } break;
 			case 'logout_all': $n = Botvanguard_Hardening::logout_everyone_else(); $s = self::state(); $s['steps']['logout'] = time(); self::save( $s ); Botvanguard_Activity::log( 'sessions_ended', (string) $n ); /* translators: %d: number of users */ $msg = sprintf( _n( '%d user was logged out.', '%d users were logged out.', $n, 'sidcraft-botvanguard' ), $n ); break;
 			case 'apppw_all': $n = self::revoke_app_passwords(); $s = self::state(); $s['steps']['apppw'] = time(); self::save( $s ); /* translators: %d: number */ $msg = sprintf( _n( '%d application password was deleted.', '%d application passwords were deleted.', $n, 'sidcraft-botvanguard' ), $n ); break;

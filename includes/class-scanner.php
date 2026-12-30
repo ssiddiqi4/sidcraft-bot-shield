@@ -94,8 +94,8 @@ class Botvanguard_Scanner {
 	public static function tick() {
 		$st = self::state();
 		if ( 'running' !== $st['status'] ) { return $st; }
-		if ( get_transient( 'sbs_scan_lock' ) ) { return $st; }
-		set_transient( 'sbs_scan_lock', 1, 90 );
+		if ( get_transient( 'botvanguard_scan_lock' ) ) { return $st; }
+		set_transient( 'botvanguard_scan_lock', 1, 90 );
 		if ( function_exists( 'set_time_limit' ) ) { @set_time_limit( 60 ); } // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged, WordPress.PHP.NoSilencedErrors.Discouraged -- each scan step is short and bounded by its own deadline
 		$deadline = microtime( true ) + (int) Botvanguard_ScanSettings::get( 'tick_sec' );
 		try {
@@ -110,7 +110,7 @@ class Botvanguard_Scanner {
 			self::say( $st, 'Error: ' . $e->getMessage() ); $st['status'] = 'error';
 		}
 		self::save( $st );
-		delete_transient( 'sbs_scan_lock' );
+		delete_transient( 'botvanguard_scan_lock' );
 		return $st;
 	}
 
@@ -228,7 +228,7 @@ class Botvanguard_Scanner {
 	// ---------- stage: core ----------
 	private static function st_core( &$st, $deadline ) {
 		global $wp_version; $loc = function_exists( 'get_locale' ) ? get_locale() : 'en_US';
-		$k = 'sbs_core_sums_' . md5( $wp_version . $loc ); $sums = get_transient( $k );
+		$k = 'botvanguard_core_sums_' . md5( $wp_version . $loc ); $sums = get_transient( $k );
 		if ( false === $sums ) {
 			$j = self::remote_json( 'https://api.wordpress.org/core/checksums/1.0/?version=' . rawurlencode( $wp_version ) . '&locale=' . rawurlencode( $loc ) );
 			if ( ! $j || empty( $j['checksums'] ) ) { $j = self::remote_json( 'https://api.wordpress.org/core/checksums/1.0/?version=' . rawurlencode( $wp_version ) . '&locale=en_US' ); }
@@ -241,8 +241,8 @@ class Botvanguard_Scanner {
 			$rel = $keys[ $i ];
 			if ( 0 === strpos( $rel, 'wp-content/' ) ) { continue; }
 			$abs = $root . '/' . $rel;
-			if ( ! is_file( $abs ) ) { if ( ! preg_match( '#^(?:readme\.html|license\.txt|wp-config-sample\.php)$#', $rel ) ) { self::add( 'core_missing', 'medium', __( 'A WordPress core file is missing', 'sidcraft-botvanguard' ), $rel, $rel, array( 'repair' => 'core' ) ); } }
-			elseif ( md5_file( $abs ) !== $sums[ $rel ] ) { self::add( 'core_modified', 'high', __( 'WordPress core file was modified', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%1$s is different from the official WordPress %2$s file.', 'sidcraft-botvanguard' ), $rel, $wp_version ), $rel, array( 'repair' => 'core' ) ); }
+			if ( ! is_file( $abs ) ) { if ( ! preg_match( '#^(?:readme\.html|license\.txt|wp-config-sample\.php)$#', $rel ) ) { self::add( 'core_missing', 'medium', __( 'A WordPress core file is missing', 'sidcraft-botvanguard' ), $rel, $rel ); } }
+			elseif ( md5_file( $abs ) !== $sums[ $rel ] ) { self::add( 'core_modified', 'high', __( 'WordPress core file was modified', 'sidcraft-botvanguard' ), sprintf( /* translators: %s: file */ __( '%1$s is different from the official WordPress %2$s file.', 'sidcraft-botvanguard' ), $rel, $wp_version ), $rel ); }
 			else { $ver[] = $rel; }
 			if ( microtime( true ) >= $deadline ) { self::verified_add( $ver ); $st['cursor'] = $i + 1; $st['frac'] = $i / $n; return false; }
 		}
@@ -295,7 +295,7 @@ class Botvanguard_Scanner {
 	/** Ask abuse.ch MalwareBazaar whether the SHA-256 fingerprint of a file is a known malware sample. Only the fingerprint is sent, never the file. Returns the malware family (or "malware"), or '' when unknown or on any problem. */
 	public static function mb_lookup( $abs ) {
 		$sha = hash_file( 'sha256', $abs ); if ( ! is_string( $sha ) ) { return ''; }
-		$ck = 'sbs_mb_' . $sha; $c = get_transient( $ck ); if ( false !== $c ) { return is_string( $c ) && 'none' !== $c ? $c : ''; }
+		$ck = 'botvanguard_mb_' . $sha; $c = get_transient( $ck ); if ( false !== $c ) { return is_string( $c ) && 'none' !== $c ? $c : ''; }
 		$r = wp_remote_post( 'https://mb-api.abuse.ch/api/v1/', array( 'timeout' => 6, 'headers' => array( 'Auth-Key' => (string) Botvanguard_ScanSettings::get( 'mb_key' ) ), 'body' => array( 'query' => 'get_info', 'hash' => $sha ) ) );
 		if ( is_wp_error( $r ) ) { update_option( 'sidcraft_botshield_mb_err', $r->get_error_message(), false ); return ''; }
 		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true ); $q = is_array( $j ) ? (string) ( $j['query_status'] ?? '' ) : '';
@@ -510,7 +510,7 @@ class Botvanguard_Scanner {
 
 	const QUARANTINE = 'sidcraft_botshield_quarantine';
 
-	/** Part of WordPress itself? Such a file is repaired (restored from the official copy), never removed. */
+	/** Part of WordPress itself? Such a file is never removed from here: reinstall WordPress from Dashboard → Updates instead. */
 	public static function is_core_path( $rel ) { return (bool) preg_match( '#^(?:wp-admin/|wp-includes/|[^/]+\.php$)#', (string) $rel ); }
 
 	public static function quarantined() { $q = get_option( self::QUARANTINE, array() ); return is_array( $q ) ? $q : array(); }
@@ -521,7 +521,7 @@ class Botvanguard_Scanner {
 		$rel = $f['rel']; $base = basename( $rel );
 		if ( ! in_array( $f['type'], array( 'malware', 'upload_php', 'image_php', 'config_file', 'core_unknown', 'plugin_unknown' ), true ) || '' === $rel ) { return __( 'This file cannot be removed from here.', 'sidcraft-botvanguard' ); }
 		if ( 'wp-config.php' === $base ) { return __( 'wp-config.php cannot be removed from here. Open it and delete the bad code by hand, or restore it from a backup.', 'sidcraft-botvanguard' ); }
-		if ( 'core_unknown' !== $f['type'] && self::is_core_path( $rel ) ) { return __( 'This is a WordPress core file with bad code in it. Removing it would break the site. Use “Repair” on the matching “WordPress core file was modified” result to restore the official file.', 'sidcraft-botvanguard' ); }
+		if ( 'core_unknown' !== $f['type'] && self::is_core_path( $rel ) ) { return __( 'This is a WordPress core file with bad code in it. Removing it would break the site. Reinstall WordPress from Dashboard → Updates to restore the official file.', 'sidcraft-botvanguard' ); }
 		return '';
 	}
 
@@ -578,25 +578,5 @@ class Botvanguard_Scanner {
 		foreach ( array_keys( $q ) as $qid ) { wp_delete_file( self::qdir() . sanitize_key( (string) $qid ) . '.q' ); }
 		update_option( self::QUARANTINE, array(), false );
 		return $n;
-	}
-
-	/** Replace a modified or missing core/plugin file with the official copy. Returns '' or an error. */
-	public static function repair_file( $id ) {
-		global $wp_version; $f = self::findings(); if ( ! isset( $f[ $id ] ) || empty( $f[ $id ]['extra']['repair'] ) ) { return __( 'This result cannot be repaired.', 'sidcraft-botvanguard' ); }
-		$e = $f[ $id ]['extra']; $rel = $f[ $id ]['rel'];
-		$url = 'core' === $e['repair'] ? 'https://core.svn.wordpress.org/tags/' . rawurlencode( $wp_version ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $rel ) ) ) : 'https://plugins.svn.wordpress.org/' . rawurlencode( $e['slug'] ) . '/tags/' . rawurlencode( $e['version'] ) . '/' . implode( '/', array_map( 'rawurlencode', explode( '/', $e['file'] ) ) );
-		$r = wp_safe_remote_get( $url, array( 'timeout' => 30, 'limit_response_size' => 20 * MB_IN_BYTES ) );
-		if ( is_wp_error( $r ) || 200 !== (int) wp_remote_retrieve_response_code( $r ) ) { return __( 'Could not download the official file.', 'sidcraft-botvanguard' ); }
-		$body = wp_remote_retrieve_body( $r );
-		$root = realpath( ABSPATH ); $target = $root . '/' . $rel;
-		if ( false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
-		// A missing file can sit in a folder that is missing too: find the nearest folder that exists, it must be inside the site.
-		$anc = dirname( $target ); while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc && strlen( $anc ) > strlen( $root ) ) { $anc = dirname( $anc ); }
-		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
-		if ( ! is_dir( dirname( $target ) ) && ! wp_mkdir_p( dirname( $target ) ) ) { return __( 'The missing folder could not be created (permissions).', 'sidcraft-botvanguard' ); }
-		$dir = realpath( dirname( $target ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'Invalid path.', 'sidcraft-botvanguard' ); }
-		require_once ABSPATH . 'wp-admin/includes/file.php'; WP_Filesystem(); global $wp_filesystem;
-		if ( ! $wp_filesystem || ! $wp_filesystem->put_contents( $dir . '/' . basename( $target ), $body, FS_CHMOD_FILE ) ) { return __( 'The file could not be written (permissions).', 'sidcraft-botvanguard' ); }
-		self::remove_finding( $id ); Botvanguard_Incident::note_cleanup( $rel, (string) md5( $body ) ); return '';
 	}
 }

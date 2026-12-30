@@ -72,7 +72,7 @@ class Botvanguard_Ddos {
 	private static function dir() { $d = rtrim( Botvanguard_Lists::dir(), '/' ) . '/ddos/'; if ( ! is_dir( $d ) ) { Botvanguard_Lists::ensure_dir(); wp_mkdir_p( $d ); } return $d; }
 
 	private static function ua() { return isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : ''; }
-	private static function uri() { return isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; } // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only searched for fixed words.
+	private static function uri() { return isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : ''; } // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only searched for fixed words.
 
 	/** One byte per request into a file named for the minute: the cheapest way to count a flood. */
 	private static function tick() {
@@ -183,10 +183,11 @@ class Botvanguard_Ddos {
 		}
 		$name = esc_html( wp_specialchars_decode( (string) get_option( 'blogname', '' ), ENT_QUOTES ) );
 		$js = self::js( $tok, $life, ! empty( $s['pow'] ) );
-		echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $name ) . '</title>'
-			. '<style>body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f7;color:#1d2327;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}div{text-align:center;padding:24px}small{color:#646970}</style></head><body><div>'
-			. '<p><strong>' . esc_html__( 'Checking your browser before opening the site…', 'sidcraft-botvanguard' ) . '</strong></p><p><small>' . esc_html__( 'This takes a moment and protects the site from an attack. You will be sent on automatically.', 'sidcraft-botvanguard' ) . '</small></p>'
-			. '<noscript><p>' . esc_html__( 'Please turn on JavaScript to continue.', 'sidcraft-botvanguard' ) . '</p></noscript></div><script>' . $js . '</script></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the script is built from a signed token made of digits, letters and dots.
+		echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $name ) . '</title>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $name is escaped above.
+		Botvanguard_Assets::print_style( 'botvanguard-challenge', 'body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f7;color:#1d2327;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}div{text-align:center;padding:24px}small{color:#646970}' );
+		echo '</head><body><div><p><strong>' . esc_html__( 'Checking your browser before opening the site…', 'sidcraft-botvanguard' ) . '</strong></p><p><small>' . esc_html__( 'This takes a moment and protects the site from an attack. You will be sent on automatically.', 'sidcraft-botvanguard' ) . '</small></p><noscript><p>' . esc_html__( 'Please turn on JavaScript to continue.', 'sidcraft-botvanguard' ) . '</p></noscript></div>';
+		Botvanguard_Assets::print_script( 'botvanguard-challenge', $js ); // the script is built from a signed token made of digits, letters and dots.
+		echo '</body></html>';
 		exit;
 	}
 
@@ -202,7 +203,7 @@ class Botvanguard_Ddos {
 	// ---- admin ----
 
 	public static function start() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_ddos' );
 		$m = isset( $_POST['minutes'] ) ? max( 5, min( 1440, (int) $_POST['minutes'] ) ) : 60;
 		update_option( self::UNTIL, time() + $m * MINUTE_IN_SECONDS, false ); update_option( 'botvanguard_ddos_how', 'manual', false );
@@ -210,7 +211,7 @@ class Botvanguard_Ddos {
 	}
 
 	public static function stop() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
+		if ( ! current_user_can( botvanguard_cap() ) ) { wp_die( esc_html__( 'Not allowed.', 'sidcraft-botvanguard' ), 403 ); }
 		check_admin_referer( 'botvanguard_ddos' );
 		delete_option( self::UNTIL ); delete_option( 'botvanguard_ddos_how' );
 		wp_safe_redirect( admin_url( 'admin.php?page=botvanguard-ddos&bvg=stopped' ) ); exit;

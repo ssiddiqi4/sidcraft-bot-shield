@@ -18,10 +18,9 @@ class Botvanguard_Baseline {
 
 	public static function init() { add_action( self::CRON, array( __CLASS__, 'step' ) ); }
 
-	private static function root() { return rtrim( wp_normalize_path( ABSPATH ), '/' ) . '/'; }
 	private static function dir() { return rtrim( Botvanguard_Lists::dir(), '/' ) . '/baseline/'; }
 	private static function udir() { return self::dir() . 'undo/'; }
-	private static function mfile() { return rtrim( Botvanguard_Lists::dir(), '/' ) . '/baseline-copies.json'; }
+	private static function mfile() { return rtrim( Botvanguard_Lists::dir(), '/' ) . '/' . Botvanguard_Lists::private_name( 'baseline-copies.json' ); }
 	private static function gz_ok() { return function_exists( 'gzencode' ) && function_exists( 'gzdecode' ); }
 
 	private static function manifest() {
@@ -30,15 +29,15 @@ class Botvanguard_Baseline {
 	}
 	private static function save_manifest( $m ) { Botvanguard_Lists::ensure_dir(); file_put_contents( self::mfile(), wp_json_encode( $m ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- our own data file.
 
-	private static function copy_path( $rel ) { return self::dir() . md5( $rel ) . '.gz'; }
+	private static function copy_path( $rel ) { return self::dir() . Botvanguard_Lists::private_hash( $rel ) . '.gz'; }
 
 	/** Files that get a copy: code under plugins, themes and mu-plugins, plus the root server-settings files. */
 	public static function eligible( $rel ) {
 		$rel = ltrim( (string) $rel, '/' ); if ( '' === $rel || false !== strpos( $rel, '..' ) || 'wp-config.php' === basename( $rel ) ) { return false; }
 		if ( false === strpos( $rel, '/' ) ) { return in_array( $rel, array( '.htaccess', '.user.ini', 'php.ini' ), true ); }
-		$abs = self::root() . $rel;
-		foreach ( array( WP_PLUGIN_DIR, get_theme_root() ) as $d ) { if ( 0 === strpos( $abs, rtrim( wp_normalize_path( (string) $d ), '/' ) . '/' ) ) { return true; } }
-		return defined( 'WPMU_PLUGIN_DIR' ) && 0 === strpos( $abs, rtrim( wp_normalize_path( WPMU_PLUGIN_DIR ), '/' ) . '/' );
+		$abs = Botvanguard_Paths::to_abs( $rel );
+		foreach ( Botvanguard_Paths::code_dirs() as $d ) { if ( 0 === strpos( $abs, rtrim( (string) $d, '/' ) . '/' ) ) { return true; } }
+		return false;
 	}
 
 	/** A file path that may be written: inside the site folder, under a folder this plugin watches, no "..". Returns the absolute path or ''. */
@@ -46,11 +45,10 @@ class Botvanguard_Baseline {
 		$rel = ltrim( str_replace( '\\', '/', (string) $rel ), '/' );
 		if ( '' === $rel || false !== strpos( $rel, '..' ) || false !== strpos( $rel, "\0" ) || 'wp-config.php' === basename( $rel ) ) { return ''; }
 		if ( ! self::eligible( $rel ) && ! Botvanguard_Scanner::is_core_path( $rel ) ) { return ''; }
-		$root = realpath( ABSPATH ); if ( ! $root ) { return ''; }
-		$full = $root . '/' . $rel; $anc = dirname( $full ); // the folder may be missing too: the nearest folder that exists must be inside the site.
-		while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc && strlen( $anc ) > strlen( $root ) ) { $anc = dirname( $anc ); }
-		$real = realpath( $anc ); if ( ! $real || ( $real !== $root && 0 !== strpos( $real, $root . DIRECTORY_SEPARATOR ) ) ) { return ''; }
-		return $real . substr( dirname( $full ), strlen( $anc ) ) . '/' . basename( $rel );
+		$full = Botvanguard_Paths::to_abs( $rel ); $anc = dirname( $full ); // the folder may be missing too: the nearest folder that exists must be inside a known folder.
+		while ( ! is_dir( $anc ) && dirname( $anc ) !== $anc ) { $anc = dirname( $anc ); }
+		$real = realpath( $anc ); if ( ! $real || ! Botvanguard_Paths::inside( $real ) ) { return ''; }
+		return wp_normalize_path( $real ) . substr( dirname( $full ), strlen( $anc ) ) . '/' . basename( $rel );
 	}
 
 	// ============================================================ copies
@@ -66,7 +64,7 @@ class Botvanguard_Baseline {
 			if ( ! self::eligible( $rel ) || ( isset( $m['files'][ $rel ] ) && $m['files'][ $rel ] === $f[2] ) ) { continue; }
 			if ( 'big' === $f[2] || (int) $f[0] > self::MAX_FILE ) { continue; }
 			if ( microtime( true ) - $t0 > self::BUDGET ) { $more = true; break; }
-			$abs = self::root() . $rel; if ( ! is_file( $abs ) ) { continue; }
+			$abs = Botvanguard_Paths::to_abs( $rel ); if ( ! is_file( $abs ) ) { continue; }
 			$c = (string) file_get_contents( $abs ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a code file of this site.
 			if ( md5( $c ) !== $f[2] ) { continue; } // changed since it was recorded: not a clean copy.
 			$z = gzencode( $c, 6 ); if ( false === $z ) { continue; }
@@ -97,7 +95,7 @@ class Botvanguard_Baseline {
 		$enc = function ( $p ) { return implode( '/', array_map( 'rawurlencode', explode( '/', $p ) ) ); };
 		$rel = ltrim( (string) $rel, '/' );
 		if ( Botvanguard_Scanner::is_core_path( $rel ) ) { return 'https://core.svn.wordpress.org/tags/' . rawurlencode( $wp_version ) . '/' . $enc( $rel ); }
-		$abs = self::root() . $rel; $pd = rtrim( wp_normalize_path( WP_PLUGIN_DIR ), '/' ) . '/'; $td = rtrim( wp_normalize_path( get_theme_root() ), '/' ) . '/';
+		$abs = Botvanguard_Paths::to_abs( $rel ); $pd = Botvanguard_Paths::plugins_dir() . '/'; $td = rtrim( wp_normalize_path( get_theme_root() ), '/' ) . '/';
 		if ( 0 === strpos( $abs, $pd ) ) {
 			$sub = substr( $abs, strlen( $pd ) ); $slug = (string) strstr( $sub, '/', true ); $file = (string) substr( (string) strstr( $sub, '/' ), 1 );
 			if ( '' === $slug || '' === $file ) { return ''; }

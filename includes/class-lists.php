@@ -20,6 +20,25 @@ class Botvanguard_Lists {
 		return trailingslashit( $u['basedir'] ) . 'sidcraft-bot-shield/';
 	}
 
+	/** A secret of this site, made once. It makes the names of files kept in the protected folder impossible to guess, in addition to the rule that denies direct access. */
+	private static function key() {
+		$k = get_option( 'botvanguard_fskey', '' );
+		if ( ! is_string( $k ) || strlen( $k ) < 32 ) { $k = wp_generate_password( 48, false ); update_option( 'botvanguard_fskey', $k, false ); }
+		return $k;
+	}
+
+	/** Short unguessable token that goes into private file names. */
+	public static function token() { return substr( hash_hmac( 'sha256', 'files', self::key() ), 0, 32 ); }
+
+	/** "scan-files.txt" => "scan-files-<token>.txt" */
+	public static function private_name( $name ) {
+		$name = (string) $name; $dot = strrpos( $name, '.' );
+		return false === $dot ? $name . '-' . self::token() : substr( $name, 0, $dot ) . '-' . self::token() . substr( $name, $dot );
+	}
+
+	/** Unguessable name for the copy of one file (keyed hash of its path, not a plain md5 of it). */
+	public static function private_hash( $text ) { return hash_hmac( 'sha256', (string) $text, self::key() ); }
+
 	public static function ensure_dir() {
 		$d = self::dir();
 		if ( ! is_dir( $d ) ) {

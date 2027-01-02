@@ -160,10 +160,11 @@ class Botvanguard_Waf {
 
 	// ---- Extended protection: runs before WordPress ----
 
-	public static function bootstrap( $config_file, $dir ) {
+	public static function bootstrap( $config_file, $dir, $token = '' ) {
+		$sfx = preg_match( '/^[a-f0-9]{32}$/', (string) $token ) ? '-' . $token : ''; // file names carry a secret token, so they cannot be guessed.
 		try {
 			if ( defined( 'SIDCRAFT_BOTSHIELD_WAF_DONE' ) || 'cli' === PHP_SAPI ) { return; }
-			$seen = $dir . '/waf-seen.txt';
+			$seen = $dir . '/waf-seen' . $sfx . '.txt';
 			if ( ! is_file( $seen ) || time() - (int) @filemtime( $seen ) > 60 ) { @file_put_contents( $seen, (string) time() ); }
 			$c = json_decode( (string) @file_get_contents( $config_file ), true );
 			if ( ! is_array( $c ) || empty( $c['mode'] ) || 'disabled' === $c['mode'] ) { return; }
@@ -185,7 +186,7 @@ class Botvanguard_Waf {
 			$hit = self::inspect( $req, array( 'disabled' => $c['disabled'] ?? array(), 'allow' => $c['allow'] ?? array(), 'editor' => $editor, 'admin_fields' => self::admin_fields() ) );
 			if ( ! $hit ) { return; }
 			$line = botvanguard_json( array( 't' => time(), 'ip' => $ip, 'rule' => botvanguard_clean( $hit['rule'] ), 'param' => substr( botvanguard_clean( $hit['param'] ), 0, 80 ), 'p' => substr( botvanguard_clean( $path ), 0, 120 ), 'ua' => substr( botvanguard_clean( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 160 ), 'm' => 'learning' === $c['mode'] ? 'monitor' : 'block' ) );
-			$log = $dir . '/waf-log.jsonl';
+			$log = $dir . '/waf-log' . $sfx . '.jsonl';
 			if ( ! is_file( $log ) || filesize( $log ) < 262144 ) { @file_put_contents( $log, $line . "\n", FILE_APPEND | LOCK_EX ); }
 			if ( 'learning' === $c['mode'] && ! in_array( $hit['rule'], (array) ( $c['critical'] ?? array() ), true ) ) { return; }
 			if ( ! headers_sent() ) { header( 'HTTP/1.1 403 Forbidden' ); header( 'Content-Type: text/plain; charset=UTF-8' ); header( 'X-Robots-Tag: noindex' ); }

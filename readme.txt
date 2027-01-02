@@ -5,7 +5,7 @@ Tags: two-factor, 2fa, passkey, firewall, security
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.14.5
+Stable tag: 1.14.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -232,7 +232,7 @@ When a request is blocked or flagged, the plugin keeps the visitor's IP address,
 
 By default this plugin contacts no external service about your visitors.
 
-* **DNS lookup (off by default; only if you turn on “Check that the search engines are genuine”, and only for visitors claiming to be Google, Bing, Apple, Yahoo, Yandex or Baidu):** the plugin asks the visitor's network for the name of the address (reverse DNS) and checks that it resolves back. No site data is sent.
+* **DNS lookup (off by default; only if you turn on “Check that the search engines are genuine”):** with the option off, no DNS lookup is made at all. With it on, the address of a visitor who claims to be Google, Bing, Apple, Yahoo, Yandex or Baidu (in the login and bot rules, in DDoS mode and in the firewall), and the address in a block alert email, is sent to the DNS resolver your server uses, to ask for the name of the address (reverse DNS) and check that it resolves back. No other site data is sent.
 * **Tor exit list (only if "Block Tor" is on):** once a day the plugin downloads https://check.torproject.org/torbulkexitlist from the Tor Project. No data is sent. Privacy: https://www.torproject.org/about/privacy_policy/
 * **VPN and hosting lists (only if those options are on):** once a day the plugin downloads public lists from https://raw.githubusercontent.com/X4BNet/lists_vpn (GitHub). Only your server's address is visible to GitHub. Terms: https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
 * **proxycheck.io (only if you turn on the live check and enter a key):** the visitor's IP address and your key are sent to https://proxycheck.io once per address per week to ask whether it is a VPN or proxy. Terms: https://proxycheck.io/terms Privacy: https://proxycheck.io/privacy
@@ -250,7 +250,7 @@ By default this plugin contacts no external service about your visitors.
 
 Downloaded lists and the uploaded database are stored in wp-content/uploads/sidcraft-bot-shield/ (protected from direct access).
 * **CAPTCHA (only if you turn it on):** the visitor's browser loads the provider's script and the answer is checked with the provider you choose: Cloudflare Turnstile (challenges.cloudflare.com, [privacy](https://www.cloudflare.com/privacypolicy/)), hCaptcha (hcaptcha.com, [privacy](https://www.hcaptcha.com/privacy)) or Google reCAPTCHA (google.com/recaptcha, [privacy](https://policies.google.com/privacy)). The visitor's address and the CAPTCHA answer are sent when a login, registration, password reset or comment form is submitted.
-* **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes are sent to wpscan.com once a week ([wpscan.com](https://wpscan.com)).
+* **WPScan vulnerability lookup (only if you turn it on and add your token):** the names and versions of WordPress, your plugins and your themes, together with your own WPScan API token, are sent to https://wpscan.com/api/v3/ (at most 20 requests a day, results kept a week) to ask for known vulnerabilities. WPScan is operated by Automattic Inc. Service: [wpscan.com](https://wpscan.com) Terms: [wpscan.com/terms](https://wpscan.com/terms/) Privacy: [automattic.com/privacy](https://automattic.com/privacy/)
 
 == Other plugins from the same author ==
 
@@ -267,6 +267,16 @@ Downloaded lists and the uploaded database are stored in wp-content/uploads/sidc
 2. Recent activity: what was blocked, and why.
 
 == Changelog ==
+
+= 1.14.6 =
+* Security: the wp-config.php backup now keeps only a short list of well-known, non-secret settings. Every other statement (keys and salts however they are written, database user and password, API keys, custom code, comments) is left out.
+* Privacy: no DNS lookup is made unless you turn on "Check that the search engines are genuine". This also applies to DDoS mode, the firewall and the host name in block alert emails. Without it, a visitor who only claims to be a search engine gets no exemption.
+* Privacy: the WPScan entry in External services now links to WPScan's terms and privacy policy, and the DNS lookup entry covers every place it is used.
+* Fix: the scanner, the file copies and the incident tools use the real plugin, theme, mu-plugin, uploads and content folders, including ones outside the WordPress folder.
+* Security: files kept in the protected uploads folder (scan lists, copies of files, firewall settings and log) now have unguessable names, in addition to the rule that denies direct access.
+* Security: "Log everyone out" and "Delete all application passwords" now go through every user, in pages, instead of stopping at 5,000 and 1,000.
+* Security: a country header from Cloudflare or another proxy is only believed when the request really came from that proxy, so a visitor cannot write a country into it.
+* Security: the dashboard file-editor alert is only logged and mailed after WordPress's own nonce for that edit is valid.
 
 = 1.14.5 =
 * Security: the wp-config.php backup no longer contains the secret keys, salts, database user or database password.

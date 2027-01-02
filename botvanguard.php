@@ -3,7 +3,7 @@
  * Plugin Name:       Sidcraft BotVanguard
  * Plugin URI:        https://github.com/ssiddiqi4/sidcraft-bot-shield
  * Description:       Lets search engines and AI assistants (Google, Bing, Apple, ChatGPT, Claude, Perplexity, Copilot and more) in, and blocks scrapers, scripts, scanners and fake bots. Also blocks countries, IP ranges, VPNs and Tor, with a web application firewall, two-factor login, a custom login address and a malware scanner.
- * Version:           1.14.5
+ * Version:           1.14.6
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Suhaib Siddiqi
@@ -47,7 +47,7 @@ if ( botvanguard_old_plugins() ) {
 	return;
 }
 
-define( 'BOTVANGUARD_VERSION', '1.14.5' );
+define( 'BOTVANGUARD_VERSION', '1.14.6' );
 define( 'BOTVANGUARD_FILE', __FILE__ );
 define( 'BOTVANGUARD_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -72,6 +72,7 @@ require_once __DIR__ . '/includes/class-lists.php';
 require_once __DIR__ . '/includes/class-geo.php';
 require_once __DIR__ . '/includes/class-api.php';
 require_once __DIR__ . '/includes/class-settings.php';
+require_once __DIR__ . '/includes/class-paths.php';
 require_once __DIR__ . '/includes/class-verify.php';
 require_once __DIR__ . '/includes/class-log.php';
 require_once __DIR__ . '/includes/class-qr.php';

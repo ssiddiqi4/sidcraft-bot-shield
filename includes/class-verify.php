@@ -4,8 +4,15 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 /** Proves that a visitor claiming to be a search engine really comes from that company (reverse DNS, then forward DNS). */
 class Botvanguard_Verify {
 
-	/** @return string pass|fail|unknown */
+	/** Is DNS checking switched on? It is off until the owner turns it on, because it sends visitor addresses to the DNS resolver of the server. */
+	public static function enabled() {
+		$s = Botvanguard_Settings::all();
+		return ! empty( $s['verify'] );
+	}
+
+	/** @return string pass|fail|unknown|off  ("off": the owner has not opted in, so no lookup is made) */
 	public static function check( $ip, $suffixes ) {
+		if ( ! self::enabled() ) { return 'off'; }
 		$key = 'botvanguard_v_' . md5( $ip . '|' . implode( ',', $suffixes ) );
 		$hit = get_transient( $key );
 		if ( is_string( $hit ) ) { return $hit; }

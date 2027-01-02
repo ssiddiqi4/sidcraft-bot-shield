@@ -55,7 +55,7 @@ class Botvanguard_Scanner {
 		$stages = self::stages();
 		if ( ! $stages ) { return $st; }
 		Botvanguard_Lists::ensure_dir();
-		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $f ) { if ( is_file( self::dir() . $f ) ) { wp_delete_file( self::dir() . $f ); } }
+		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $f ) { $f = Botvanguard_Lists::private_name( $f ); if ( is_file( self::dir() . $f ) ) { wp_delete_file( self::dir() . $f ); } }
 		delete_option( self::FINDINGS );
 		$st = array( 'status' => 'running', 'stages' => $stages, 'si' => 0, 'cursor' => 0, 'sub' => '', 'frac' => 0, 'log' => array(), 'files' => 0, 'skipped' => 0, 'started' => time(), 'finished' => 0, 'trigger' => $trigger, 'prev' => array_keys( get_option( 'sidcraft_botshield_prev_findings', array() ) ) );
 		self::say( $st, __( 'Scan started.', 'sidcraft-botvanguard' ) );
@@ -149,7 +149,7 @@ class Botvanguard_Scanner {
 		update_option( 'sidcraft_botshield_prev_findings', $f, false );
 		$st['status'] = 'done'; $st['finished'] = time(); $st['frac'] = 0;
 		self::say( $st, sprintf( /* translators: %d: number of findings */ __( 'Scan finished. %d result(s).', 'sidcraft-botvanguard' ), count( $f ) ) );
-		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $x ) { if ( is_file( self::dir() . $x ) ) { wp_delete_file( self::dir() . $x ); } }
+		foreach ( array( 'scan-dirs.json', 'scan-files.txt', 'scan-verified.txt' ) as $x ) { $x = Botvanguard_Lists::private_name( $x ); if ( is_file( self::dir() . $x ) ) { wp_delete_file( self::dir() . $x ); } }
 		wp_clear_scheduled_hook( self::HOOK_TICK );
 		self::email( $f, $new );
 	}
@@ -172,7 +172,7 @@ class Botvanguard_Scanner {
 		return false;
 	}
 
-	private static function rel( $abs ) { return ltrim( str_replace( '\\', '/', substr( $abs, strlen( rtrim( wp_normalize_path( ABSPATH ), '/' ) ) ) ), '/' ); }
+	private static function rel( $abs ) { return Botvanguard_Paths::to_rel( $abs ); }
 
 	private static function remote_json( $url ) {
 		$r = wp_safe_remote_get( $url, array( 'timeout' => 20, 'limit_response_size' => 12 * MB_IN_BYTES ) );
@@ -180,15 +180,15 @@ class Botvanguard_Scanner {
 		$j = json_decode( (string) wp_remote_retrieve_body( $r ), true ); return is_array( $j ) ? $j : null;
 	}
 
-	private static function verified_add( $rels ) { if ( $rels ) { file_put_contents( self::dir() . 'scan-verified.txt', implode( "\n", $rels ) . "\n", FILE_APPEND ); } }
-	private static function verified_load() { $f = self::dir() . 'scan-verified.txt'; return is_file( $f ) ? array_flip( file( $f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) ) : array(); }
+	private static function verified_add( $rels ) { if ( $rels ) { file_put_contents( self::dir() . Botvanguard_Lists::private_name( 'scan-verified.txt' ), implode( "\n", $rels ) . "\n", FILE_APPEND ); } }
+	private static function verified_load() { $f = self::dir() . Botvanguard_Lists::private_name( 'scan-verified.txt' ); return is_file( $f ) ? array_flip( file( $f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) ) : array(); }
 
 	// ---------- stage: list files ----------
 	private static function st_enumerate( &$st, $deadline ) {
-		$dirf = self::dir() . 'scan-dirs.json'; $listf = self::dir() . 'scan-files.txt';
-		$root = rtrim( wp_normalize_path( ABSPATH ), '/' );
-		$stack = is_file( $dirf ) ? json_decode( (string) file_get_contents( $dirf ), true ) : array( $root );
-		if ( ! is_array( $stack ) ) { $stack = array( $root ); }
+		$dirf = self::dir() . Botvanguard_Lists::private_name( 'scan-dirs.json' ); $listf = self::dir() . Botvanguard_Lists::private_name( 'scan-files.txt' );
+		$roots = Botvanguard_Paths::scan_roots(); // the WordPress folder and the plugin, theme, mu-plugin, uploads and content folders wherever they are.
+		$stack = is_file( $dirf ) ? json_decode( (string) file_get_contents( $dirf ), true ) : $roots;
+		if ( ! is_array( $stack ) ) { $stack = $roots; }
 		$code = array( 'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'inc', 'js' );
 		$images = Botvanguard_ScanSettings::enabled( 'images' ); $img_ext = array( 'jpg', 'jpeg', 'png', 'gif', 'ico', 'webp', 'svg', 'pdf', 'bmp', 'txt' );
 		$max = (int) Botvanguard_ScanSettings::get( 'max_mb' ) * MB_IN_BYTES; $buf = '';
@@ -219,7 +219,7 @@ class Botvanguard_Scanner {
 	}
 
 	private static function list_files() {
-		$f = self::dir() . 'scan-files.txt'; $out = array();
+		$f = self::dir() . Botvanguard_Lists::private_name( 'scan-files.txt' ); $out = array();
 		if ( ! is_file( $f ) ) { return $out; }
 		foreach ( file( $f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) as $l ) { $p = explode( "\t", $l ); $out[ $p[0] ] = (int) ( $p[1] ?? 0 ); }
 		return $out;
@@ -277,7 +277,7 @@ class Botvanguard_Scanner {
 				$missing = array();
 				foreach ( $j['files'] as $f => $h ) {
 					if ( preg_match( '#^(?:trunk|tags|branches)/#', (string) $f ) ) { continue; } // folders of the WordPress.org repository, not part of the plugin (a badly made release tag lists them).
-					$rel = $base . $f; $abs = rtrim( wp_normalize_path( ABSPATH ), '/' ) . '/' . $rel; $md5 = is_array( $h['md5'] ?? null ) ? $h['md5'][0] : ( $h['md5'] ?? '' );
+					$rel = $base . $f; $abs = Botvanguard_Paths::to_abs( $rel ); $md5 = is_array( $h['md5'] ?? null ) ? $h['md5'][0] : ( $h['md5'] ?? '' );
 					if ( ! is_file( $abs ) ) { if ( preg_match( '/\.(php|js)$/', $f ) ) { $missing[] = $f; } continue; }
 					if ( '' !== $md5 && md5_file( $abs ) === $md5 ) { $ver[] = $rel; }
 					elseif ( ! self::excluded( $rel ) ) { self::add( 'plugin_modified', 'high', sprintf( /* translators: %s: plugin */ __( 'A file of the plugin “%s” was modified', 'sidcraft-botvanguard' ), $p['name'] ), sprintf( /* translators: 1: file 2: version */ __( '%1$s is different from the official version %2$s on WordPress.org.', 'sidcraft-botvanguard' ), $rel, $p['version'] ), $rel, array( 'repair' => 'plugin', 'slug' => $p['slug'], 'version' => $p['version'], 'file' => $f ) ); }
@@ -355,12 +355,12 @@ class Botvanguard_Scanner {
 
 	private static function st_malware( &$st, $deadline ) {
 		if ( ! Botvanguard_ScanSettings::enabled( 'malware' ) && ! Botvanguard_ScanSettings::enabled( 'images' ) ) { return true; }
-		$listf = self::dir() . 'scan-files.txt'; if ( ! is_file( $listf ) ) { return true; }
+		$listf = self::dir() . Botvanguard_Lists::private_name( 'scan-files.txt' ); if ( ! is_file( $listf ) ) { return true; }
 		$total = max( 1, filesize( $listf ) ); $h = fopen( $listf, 'rb' ); fseek( $h, (int) $st['cursor'] );
-		$verified = self::verified_load(); $root = rtrim( wp_normalize_path( ABSPATH ), '/' ); $max = (int) Botvanguard_ScanSettings::get( 'max_mb' ) * MB_IN_BYTES;
+		$verified = self::verified_load(); $max = (int) Botvanguard_ScanSettings::get( 'max_mb' ) * MB_IN_BYTES;
 		$do_mal = Botvanguard_ScanSettings::enabled( 'malware' ); $do_img = Botvanguard_ScanSettings::enabled( 'images' );
 		while ( false !== ( $line = fgets( $h ) ) ) {
-			$p = explode( "\t", rtrim( $line, "\n" ) ); $rel = $p[0]; $size = (int) ( $p[1] ?? 0 ); $abs = $root . '/' . $rel;
+			$p = explode( "\t", rtrim( $line, "\n" ) ); $rel = $p[0]; $size = (int) ( $p[1] ?? 0 ); $abs = Botvanguard_Paths::to_abs( $rel );
 			$ext = strtolower( pathinfo( $rel, PATHINFO_EXTENSION ) ); $base = basename( $rel );
 			$is_code = in_array( $ext, array( 'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'inc' ), true );
 			$in_up = 0 === strpos( $rel, 'wp-content/uploads/' );
@@ -432,10 +432,10 @@ class Botvanguard_Scanner {
 		$root = rtrim( wp_normalize_path( ABSPATH ), '/' ) . '/';
 		$names = array( 'wp-config.php.bak', 'wp-config.php.old', 'wp-config.php.save', 'wp-config.php.orig', 'wp-config.php~', 'wp-config.bak', 'wp-config.txt', 'wp-config.php.swp', '.env', '.git/config', '.svn/entries', 'phpinfo.php', 'info.php', 'php.ini', 'error_log', 'php_errorlog', 'debug.log', 'wp-content/debug.log', 'wp-admin/error_log', 'backup.sql', 'database.sql', 'db.sql', 'dump.sql', 'site.zip', 'backup.zip', 'www.zip', 'public_html.zip', 'wp-content/backup.zip', 'adminer.php' );
 		foreach ( (array) glob( $root . '*.{sql,sql.gz,tar.gz,tgz,bak}', GLOB_BRACE ) as $g ) { $names[] = basename( $g ); }
-		foreach ( (array) glob( $root . 'wp-content/*.{sql,sql.gz,zip,tar.gz,bak}', GLOB_BRACE ) as $g ) { $names[] = 'wp-content/' . basename( $g ); }
+		foreach ( (array) glob( trailingslashit( Botvanguard_Paths::to_abs( 'wp-content' ) ) . '*.{sql,sql.gz,zip,tar.gz,bak}', GLOB_BRACE ) as $g ) { $names[] = 'wp-content/' . basename( $g ); }
 		$names = array_unique( $names ); $n = count( $names );
 		for ( $i = (int) $st['cursor']; $i < $n; $i++ ) {
-			$rel = $names[ $i ]; $abs = $root . $rel;
+			$rel = $names[ $i ]; $abs = Botvanguard_Paths::to_abs( $rel );
 			if ( is_file( $abs ) && filesize( $abs ) > 0 ) {
 				$r = wp_safe_remote_get( home_url( '/' . $rel ), array( 'timeout' => 4, 'redirection' => 0, 'limit_response_size' => 2048 ) );
 				$code = is_wp_error( $r ) ? 0 : (int) wp_remote_retrieve_response_code( $r );
@@ -499,8 +499,9 @@ class Botvanguard_Scanner {
 	// ---------- actions on findings ----------
 	/** Absolute path of a finding's file, or '' if it is not a file inside this WordPress install. */
 	public static function safe_path( $rel ) {
-		$root = realpath( ABSPATH ); $abs = realpath( $root . '/' . ltrim( (string) $rel, '/' ) );
-		if ( ! $root || ! $abs || 0 !== strpos( $abs, $root . DIRECTORY_SEPARATOR ) || ! is_file( $abs ) ) { return ''; }
+		$rel = ltrim( (string) $rel, '/' ); if ( false !== strpos( $rel, '..' ) ) { return ''; }
+		$abs = realpath( Botvanguard_Paths::to_abs( $rel ) );
+		if ( ! $abs || ! Botvanguard_Paths::inside( $abs ) || ! is_file( $abs ) ) { return ''; }
 		return $abs;
 	}
 
@@ -532,7 +533,7 @@ class Botvanguard_Scanner {
 		$abs = self::safe_path( $f[ $id ]['rel'] ); if ( '' === $abs ) { return __( 'The file is not there any more.', 'sidcraft-botvanguard' ); }
 		if ( ! Botvanguard_Lists::ensure_dir() ) { return __( 'The quarantine folder cannot be created (permissions).', 'sidcraft-botvanguard' ); }
 		wp_mkdir_p( self::qdir() );
-		$qid = strtolower( wp_generate_password( 12, false ) ); $to = self::qdir() . $qid . '.q';
+		$qid = strtolower( wp_generate_password( 32, false ) ); $to = self::qdir() . $qid . '.q';
 		$ok = @rename( $abs, $to ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename
 		if ( ! $ok && @copy( $abs, $to ) ) { wp_delete_file( $abs ); $ok = ! is_file( $abs ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.copy_copy
 		if ( ! $ok || is_file( $abs ) ) { return __( 'The file could not be moved (permissions).', 'sidcraft-botvanguard' ); }
@@ -557,9 +558,9 @@ class Botvanguard_Scanner {
 	/** Put a quarantined file back where it was. */
 	public static function restore_file( $qid ) {
 		$q = self::quarantined(); if ( ! isset( $q[ $qid ] ) ) { return __( 'Unknown file.', 'sidcraft-botvanguard' ); }
-		$from = self::qdir() . $qid . '.q'; $root = realpath( ABSPATH ); $to = $root . '/' . $q[ $qid ]['rel'];
+		$from = self::qdir() . $qid . '.q'; $relq = ltrim( (string) $q[ $qid ]['rel'], '/' ); $to = false !== strpos( $relq, '..' ) ? '' : Botvanguard_Paths::to_abs( $relq );
 		if ( ! is_file( $from ) ) { unset( $q[ $qid ] ); update_option( self::QUARANTINE, $q, false ); return __( 'The quarantined file is gone.', 'sidcraft-botvanguard' ); }
-		$dir = realpath( dirname( $to ) ); if ( ! $dir || 0 !== strpos( $dir, $root ) ) { return __( 'The original folder does not exist any more.', 'sidcraft-botvanguard' ); }
+		$dir = '' === $to ? false : realpath( dirname( $to ) ); if ( ! $dir || ! Botvanguard_Paths::inside( $dir ) ) { return __( 'The original folder does not exist any more.', 'sidcraft-botvanguard' ); }
 		if ( file_exists( $to ) ) { return __( 'A file already exists at the original place.', 'sidcraft-botvanguard' ); }
 		if ( ! @rename( $from, $to ) ) { // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- restoring a file to the place it was taken from
 			 return __( 'The file could not be moved back (permissions).', 'sidcraft-botvanguard' ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.rename_rename

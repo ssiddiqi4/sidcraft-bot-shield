@@ -170,7 +170,13 @@ class Botvanguard_Hardening {
 	/** Log everyone else out (keeps the person pressing the button). Returns the number of users affected. */
 	public static function logout_everyone_else() {
 		$n = 0; $keep = get_current_user_id(); $tok = wp_get_session_token();
-		foreach ( get_users( array( 'meta_key' => 'session_tokens', 'meta_compare' => 'EXISTS', 'fields' => 'ID', 'number' => 5000 ) ) as $id ) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- rare admin action.
+		$ids = array(); $page = 1; // every user with a session, read in pages (nothing is changed while reading, so no page is skipped).
+		do {
+			$b = get_users( array( 'meta_key' => 'session_tokens', 'meta_compare' => 'EXISTS', 'fields' => 'ID', 'number' => 500, 'paged' => $page, 'orderby' => 'ID' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- rare admin action.
+			foreach ( $b as $i ) { $ids[] = (int) $i; }
+			$page++;
+		} while ( count( $b ) === 500 );
+		foreach ( $ids as $id ) {
 			$m = WP_Session_Tokens::get_instance( (int) $id );
 			if ( (int) $id === $keep && $tok ) { $m->destroy_others( $tok ); } else { $m->destroy_all(); }
 			$n++;

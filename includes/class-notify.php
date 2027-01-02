@@ -25,6 +25,7 @@ class Botvanguard_Notify {
 	/** Reverse DNS name of an address, or ''. */
 	public static function host( $ip ) {
 		$h = apply_filters( 'sidcraft_botshield_host', null, $ip ); if ( is_string( $h ) ) { return $h; }
+		if ( ! Botvanguard_Verify::enabled() ) { return ''; } // the host name comes from a DNS lookup, which the owner must switch on.
 		$h = @gethostbyaddr( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		return ( is_string( $h ) && $h !== $ip && '' !== $h ) ? $h : '';
 	}

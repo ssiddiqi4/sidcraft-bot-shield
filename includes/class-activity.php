@@ -80,8 +80,15 @@ class Botvanguard_Activity {
 
 	/** The theme / plugin file editor posts here when someone saves a file. */
 	public static function file_edit() {
-		if ( empty( $_POST['action'] ) || 'edit-theme-plugin-file' !== $_POST['action'] || ! current_user_can( 'edit_plugins' ) ) { return; } // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- only reads which file is being saved; core checks the nonce.
-		$f = isset( $_POST['file'] ) ? sanitize_text_field( wp_unslash( $_POST['file'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( empty( $_POST['action'] ) || 'edit-theme-plugin-file' !== $_POST['action'] || ! current_user_can( 'edit_plugins' ) ) { return; } // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- only looks at which action this is; the nonce is checked right below, before anything is logged.
+		// The editor sends its own nonce: 'edit-plugin_<file>' for a plugin file, 'edit-theme_<theme>_<file>' for a theme file. Nothing is logged or mailed unless it is valid.
+		$nonce = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+		$f     = isset( $_POST['file'] ) ? sanitize_text_field( wp_unslash( $_POST['file'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- verified next.
+		$theme = isset( $_POST['theme'] ) ? sanitize_text_field( wp_unslash( $_POST['theme'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- verified next.
+		$plug  = isset( $_POST['plugin'] ) ? sanitize_text_field( wp_unslash( $_POST['plugin'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- verified next.
+		if ( '' === $nonce || '' === $f ) { return; }
+		$ok = '' !== $plug ? wp_verify_nonce( $nonce, 'edit-plugin_' . $f ) : ( '' !== $theme && wp_verify_nonce( $nonce, 'edit-theme_' . $theme . '_' . $f ) );
+		if ( ! $ok ) { return; }
 		self::log( 'file_edit', $f );
 		self::alert_admin( sprintf( /* translators: 1: file 2: user */ __( 'A file was edited in the dashboard: %1$s (by %2$s).', 'sidcraft-botvanguard' ), $f, self::actor() ) );
 	}

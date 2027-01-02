@@ -25,13 +25,13 @@ class Botvanguard_Integrity {
 	/** WordPress just installed or updated something: the files that changed because of it are expected. */
 	public static function note_update() { update_option( self::UPD, time(), false ); }
 
-	private static function file( $n ) { return rtrim( Botvanguard_Lists::dir(), '/' ) . '/' . $n; }
+	private static function file( $n ) { return rtrim( Botvanguard_Lists::dir(), '/' ) . '/' . Botvanguard_Lists::private_name( $n ); }
 	private static function read( $n, $d = array() ) { $f = self::file( $n ); if ( ! is_file( $f ) ) { return $d; } $j = json_decode( (string) file_get_contents( $f ), true ); return is_array( $j ) ? $j : $d; } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- our own data file.
 	private static function write( $n, $v ) { Botvanguard_Lists::ensure_dir(); file_put_contents( self::file( $n ), wp_json_encode( $v ) ); } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- our own data file.
 
 	/** Folders to watch: path => php-only? */
 	private static function roots() {
-		$r = array( ABSPATH . 'wp-admin' => false, ABSPATH . 'wp-includes' => false, WP_PLUGIN_DIR => false, get_theme_root() => false );
+		$r = array( ABSPATH . 'wp-admin' => false, ABSPATH . 'wp-includes' => false, Botvanguard_Paths::plugins_dir() => false, get_theme_root() => false );
 		if ( defined( 'WPMU_PLUGIN_DIR' ) ) { $r[ WPMU_PLUGIN_DIR ] = false; }
 		$up = wp_get_upload_dir(); if ( empty( $up['error'] ) ) { $r[ $up['basedir'] ] = true; } // a PHP file in uploads is never normal.
 		$out = array(); foreach ( $r as $p => $php ) { $p = wp_normalize_path( (string) $p ); if ( is_dir( $p ) ) { $out[ rtrim( $p, '/' ) ] = $php; } }
@@ -80,7 +80,7 @@ class Botvanguard_Integrity {
 	}
 
 	private static function add( $found, $path, $old ) {
-		$rel = ltrim( str_replace( wp_normalize_path( ABSPATH ), '', wp_normalize_path( $path ) ), '/' );
+		$rel = Botvanguard_Paths::to_rel( $path ); if ( '' === $rel ) { $rel = ltrim( str_replace( wp_normalize_path( ABSPATH ), '', wp_normalize_path( $path ) ), '/' ); }
 		$sz = (int) @filesize( $path ); $mt = (int) @filemtime( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( isset( $old[ $rel ] ) && (int) $old[ $rel ][0] === $sz && (int) $old[ $rel ][1] === $mt ) { $found[ $rel ] = $old[ $rel ]; return $found; } // untouched: reuse the fingerprint.
 		$h = $sz > 8 * MB_IN_BYTES ? 'big' : (string) @md5_file( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged

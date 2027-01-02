@@ -95,7 +95,7 @@ class Botvanguard_Admin {
 			$names = array(); foreach ( $g['bots'] as $info ) { $names[ $info[0] ] = 1; }
 			echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[allow][' . esc_attr( $gk ) . ']" value="1" ' . checked( ! empty( $s['allow'][ $gk ] ), true, false ) . '> <strong>' . esc_html( $g['label'] ) . '</strong></label><br><span class="description">' . esc_html( implode( ', ', array_keys( $names ) ) ) . '</span></p>';
 		}
-		echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[verify]" value="1" ' . checked( ! empty( $s['verify'] ), true, false ) . '> ' . esc_html__( 'Check that Google, Bing, Apple, Yahoo, Yandex and Baidu are genuine (their address must belong to them). Fake ones are blocked. Off by default: it sends the address of each visitor that claims to be one of them to your server’s DNS resolver (a reverse lookup).', 'sidcraft-botvanguard' ) . '</label></p>';
+		echo '<p><label><input type="checkbox" name="' . esc_attr( $O ) . '[verify]" value="1" ' . checked( ! empty( $s['verify'] ), true, false ) . '> ' . esc_html__( 'Check that Google, Bing, Apple, Yahoo, Yandex and Baidu are genuine (their address must belong to them). Fake ones are blocked. Off by default: when on, the address of each visitor that claims to be one of them (and of each address in a block alert email) is sent to your server’s DNS resolver (a reverse lookup). With it off, nobody is treated as a genuine search engine only because of the name they give.', 'sidcraft-botvanguard' ) . '</label></p>';
 		echo '<p class="description">' . esc_html__( 'AI crawlers are recognised by name only, because most AI companies do not publish a way to prove who they are. Anyone can claim such a name, so a determined scraper could pretend to be one.', 'sidcraft-botvanguard' ) . '</p></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Block', 'sidcraft-botvanguard' ) . '</th><td>';
 		foreach ( Botvanguard_Catalog::blocked() as $gk => $g ) {
@@ -310,7 +310,7 @@ class Botvanguard_Admin {
 		echo '</tbody></table>';
 		echo '<h2>' . esc_html__( 'Back up before you change anything', 'sidcraft-botvanguard' ) . '</h2>';
 		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Download a copy of these files and keep it somewhere safe. If a change ever locks you out, you can upload the copy again over FTP. wp-config.php contains your database password and secret keys: keep the copy private and never send it to anyone.', 'sidcraft-botvanguard' ) . '</p><p>';
-		foreach ( array( 'htaccess' => __( 'Back up .htaccess', 'sidcraft-botvanguard' ), 'config' => __( 'Back up wp-config.php (keys, salts and passwords removed)', 'sidcraft-botvanguard' ), 'phpini' => __( 'Back up php.ini', 'sidcraft-botvanguard' ), 'userini' => __( 'Back up .user.ini', 'sidcraft-botvanguard' ) ) as $k => $l ) {
+		foreach ( array( 'htaccess' => __( 'Back up .htaccess', 'sidcraft-botvanguard' ), 'config' => __( 'Back up wp-config.php (secrets and custom code left out)', 'sidcraft-botvanguard' ), 'phpini' => __( 'Back up php.ini', 'sidcraft-botvanguard' ), 'userini' => __( 'Back up .user.ini', 'sidcraft-botvanguard' ) ) as $k => $l ) {
 			echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sidcraft_botshield_backup&file=' . $k ), 'sidcraft_botshield_backup' ) ) . '">' . esc_html( $l ) . '</a> ';
 		}
 		echo '</p>';
@@ -439,11 +439,46 @@ class Botvanguard_Admin {
 	}
 
 
-	/** wp-config.php without its secrets: the keys and salts, the database password and the database user are replaced by a marker, so a copy kept elsewhere cannot be used to forge a login. */
+	/**
+	 * wp-config.php without anything that could be a secret. Default-deny: only a short list of well-known, non-secret settings
+	 * (and the table prefix and the closing require of wp-settings.php) are kept word for word. Every other statement is left out,
+	 * so keys and salts (however they are written: as literals, variables, expressions, constants, function calls), database user and password,
+	 * API keys, custom code and comments can never end up in the copy.
+	 */
 	private static function redact_config( $text ) {
-		$names = 'AUTH_KEY|SECURE_AUTH_KEY|LOGGED_IN_KEY|NONCE_KEY|AUTH_SALT|SECURE_AUTH_SALT|LOGGED_IN_SALT|NONCE_SALT|DB_PASSWORD|DB_USER';
-		$text = (string) preg_replace( '/(define\s*\(\s*([\'"])(?:' . $names . ')\2\s*,\s*)(?:\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', '$1\'***removed by BotVanguard: copy it from your host or generate new keys***\'', $text );
-		return $text;
+		$keep = array( 'DB_NAME', 'DB_HOST', 'DB_CHARSET', 'DB_COLLATE', 'WP_DEBUG', 'WP_DEBUG_LOG', 'WP_DEBUG_DISPLAY', 'SCRIPT_DEBUG', 'SAVEQUERIES', 'WP_MEMORY_LIMIT', 'WP_MAX_MEMORY_LIMIT', 'DISALLOW_FILE_EDIT', 'DISALLOW_FILE_MODS', 'AUTOMATIC_UPDATER_DISABLED', 'WP_AUTO_UPDATE_CORE', 'FORCE_SSL_ADMIN', 'WP_POST_REVISIONS', 'EMPTY_TRASH_DAYS', 'AUTOSAVE_INTERVAL', 'WP_CACHE', 'CONCATENATE_SCRIPTS', 'COMPRESS_SCRIPTS', 'COMPRESS_CSS', 'DISABLE_WP_CRON', 'ALTERNATE_WP_CRON', 'WP_CRON_LOCK_TIMEOUT', 'WP_ENVIRONMENT_TYPE', 'WPLANG', 'WP_ALLOW_MULTISITE', 'MULTISITE', 'SUBDOMAIN_INSTALL', 'DOMAIN_CURRENT_SITE', 'PATH_CURRENT_SITE', 'SITE_ID_CURRENT_SITE', 'BLOG_ID_CURRENT_SITE', 'WP_HOME', 'WP_SITEURL', 'COOKIE_DOMAIN' );
+		$tokens = token_get_all( $text );
+		$units  = array(); $cur = array(); $depth = 0;
+		foreach ( $tokens as $t ) {
+			if ( is_array( $t ) && in_array( $t[0], array( T_OPEN_TAG, T_CLOSE_TAG, T_INLINE_HTML ), true ) ) { continue; }
+			if ( is_array( $t ) && in_array( $t[0], array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) { if ( $cur ) { $cur[] = $t; } continue; }
+			$cur[] = $t; $c = is_array( $t ) ? $t[1] : $t;
+			if ( '{' === $c || ( is_array( $t ) && T_CURLY_OPEN === $t[0] ) || ( is_array( $t ) && T_DOLLAR_OPEN_CURLY_BRACES === $t[0] ) ) { $depth++; }
+			elseif ( '}' === $c ) { $depth--; }
+			if ( $depth <= 0 && ( ';' === $c || '}' === $c ) ) { $units[] = $cur; $cur = array(); $depth = 0; }
+		}
+		if ( $cur ) { $units[] = $cur; }
+		$out = array( '<?php', '// BotVanguard backup. Only well-known, non-secret settings are kept. Everything else (keys, salts, passwords, custom code, comments) was left out on purpose.' );
+		foreach ( $units as $u ) {
+			$sig = array();
+			foreach ( $u as $t ) { if ( is_array( $t ) && in_array( $t[0], array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) { continue; } $sig[] = $t; }
+			$txt = ''; foreach ( $sig as $t ) { $txt .= is_array( $t ) ? $t[1] : $t; }
+			$has_var = false; foreach ( $sig as $t ) { if ( is_array( $t ) && in_array( $t[0], array( T_VARIABLE, T_DOLLAR_OPEN_CURLY_BRACES, T_CURLY_OPEN ), true ) ) { $has_var = true; } }
+			$first = $sig[0] ?? null; $f = is_array( $first ) ? strtolower( $first[1] ) : (string) $first;
+			$line = '';
+			if ( 'define' === $f && isset( $sig[1], $sig[2] ) && '(' === $sig[1] && is_array( $sig[2] ) && T_CONSTANT_ENCAPSED_STRING === $sig[2][0] ) {
+				$name = trim( $sig[2][1], '\'"' );
+				if ( in_array( $name, $keep, true ) && ! $has_var && ! preg_match( '/\b(?:getenv|file_get_contents|base64_decode|\$_)/i', $txt ) ) { $line = $txt; }
+				elseif ( preg_match( '/^[A-Z0-9_]{1,60}$/', $name ) ) { $line = '/* define( ' . $name . ' ) left out by BotVanguard */'; }
+			} elseif ( isset( $sig[0] ) && is_array( $sig[0] ) && T_VARIABLE === $sig[0][0] && '$table_prefix' === $sig[0][1] && isset( $sig[1], $sig[2], $sig[3] ) && '=' === $sig[1] && is_array( $sig[2] ) && T_CONSTANT_ENCAPSED_STRING === $sig[2][0] && ';' === $sig[3] && 4 === count( $sig ) ) {
+				$line = $txt;
+			} elseif ( isset( $sig[0] ) && is_array( $sig[0] ) && in_array( $sig[0][0], array( T_REQUIRE_ONCE, T_REQUIRE, T_INCLUDE, T_INCLUDE_ONCE ), true ) && preg_match( '/^require(?:_once)?ABSPATH\.\'wp-settings\.php\';$/', $txt ) ) {
+				$line = 'require_once ABSPATH . \'wp-settings.php\';';
+			}
+			if ( '' === $line ) { $line = '/* statement left out by BotVanguard */'; }
+			$out[] = $line;
+		}
+		return implode( "\n", $out ) . "\n";
 	}
 
 	/** Download a copy of .htaccess, php.ini or .user.ini, or wp-config.php without its secrets (administrators only, with a nonce). */

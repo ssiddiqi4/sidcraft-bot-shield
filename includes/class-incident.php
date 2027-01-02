@@ -40,9 +40,10 @@ class Botvanguard_Incident {
 	/** The extra files watched during an incident: the ones attackers rewrite to come back. */
 	private static function usual() {
 		$l = array( 'index.php', '.htaccess', 'wp-config.php', 'wp-load.php', 'wp-blog-header.php' );
-		$t = wp_get_theme(); $dir = trailingslashit( $t->get_stylesheet_directory() ); $root = trailingslashit( wp_normalize_path( ABSPATH ) );
-		foreach ( array( 'functions.php', 'header.php', 'footer.php', 'index.php' ) as $f ) { $p = wp_normalize_path( $dir . $f ); if ( is_file( $p ) && 0 === strpos( $p, $root ) ) { $l[] = substr( $p, strlen( $root ) ); } }
-		if ( defined( 'WPMU_PLUGIN_DIR' ) && is_dir( WPMU_PLUGIN_DIR ) ) { foreach ( (array) glob( trailingslashit( WPMU_PLUGIN_DIR ) . '*.php' ) as $p ) { $p = wp_normalize_path( $p ); if ( 0 === strpos( $p, $root ) ) { $l[] = substr( $p, strlen( $root ) ); } } }
+		$t = wp_get_theme(); $dir = trailingslashit( $t->get_stylesheet_directory() ); 
+		foreach ( array( 'functions.php', 'header.php', 'footer.php', 'index.php' ) as $f ) { $p = wp_normalize_path( $dir . $f ); if ( is_file( $p ) && '' !== Botvanguard_Paths::to_rel( $p ) ) { $l[] = Botvanguard_Paths::to_rel( $p ); } }
+		$mu = Botvanguard_Paths::to_abs( 'wp-content/mu-plugins' );
+		if ( is_dir( $mu ) ) { foreach ( (array) glob( trailingslashit( $mu ) . '*.php' ) as $p ) { $r = Botvanguard_Paths::to_rel( $p ); if ( '' !== $r ) { $l[] = $r; } } }
 		return array_values( array_unique( $l ) );
 	}
 
@@ -112,7 +113,7 @@ class Botvanguard_Incident {
 		// 1. Where the bad files sit.
 		$by = array(); $up = 0;
 		foreach ( $sus as $rel => $t ) {
-			$abs = wp_normalize_path( ABSPATH ) . $rel; $pd = trailingslashit( wp_normalize_path( WP_PLUGIN_DIR ) ); $td = trailingslashit( wp_normalize_path( get_theme_root() ) );
+			$abs = Botvanguard_Paths::to_abs( $rel ); $pd = trailingslashit( Botvanguard_Paths::plugins_dir() ); $td = trailingslashit( wp_normalize_path( get_theme_root() ) );
 			if ( 0 === strpos( $abs, $pd ) ) { $slug = strstr( substr( $abs, strlen( $pd ) ), '/', true ); if ( $slug ) { $by[ 'plugin|' . $slug ][] = $rel; } }
 			elseif ( 0 === strpos( $abs, $td ) ) { $slug = strstr( substr( $abs, strlen( $td ) ), '/', true ); if ( $slug ) { $by[ 'theme|' . $slug ][] = $rel; } }
 			elseif ( false !== strpos( $rel, '/uploads/' ) ) { $up++; }
@@ -162,7 +163,13 @@ class Botvanguard_Incident {
 
 	public static function revoke_app_passwords() {
 		if ( ! class_exists( 'WP_Application_Passwords' ) ) { return 0; }
-		$n = 0; foreach ( get_users( array( 'fields' => 'ID', 'number' => 1000 ) ) as $id ) { $n += (int) WP_Application_Passwords::delete_all_application_passwords( (int) $id ); } return $n;
+		$n = 0; $page = 1; // every user, in pages of 500, until the last page.
+		do {
+			$b = get_users( array( 'fields' => 'ID', 'number' => 500, 'paged' => $page, 'orderby' => 'ID' ) );
+			foreach ( $b as $id ) { $n += (int) WP_Application_Passwords::delete_all_application_passwords( (int) $id ); }
+			$page++;
+		} while ( count( $b ) === 500 );
+		return $n;
 	}
 
 	public static function host_note() {

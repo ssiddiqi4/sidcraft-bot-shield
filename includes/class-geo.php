@@ -17,6 +17,7 @@ class Botvanguard_Geo {
 	public static function detect( $ip ) {
 		$proxy = Botvanguard_Settings::get( 'proxy' );
 		$sources = array( array( 'GEOIP_COUNTRY_CODE', __( 'server', 'sidcraft-botvanguard' ) ) ); // set by the web server itself, never by the visitor.
+		if ( ! self::via_trusted_proxy( $proxy ) ) { $proxy = 'none'; } // a country header is only believed when the request really came through the proxy: otherwise a visitor could write any country into it.
 		if ( 'cloudflare' === $proxy ) { $sources[] = array( 'HTTP_CF_IPCOUNTRY', 'Cloudflare' ); }
 		if ( 'xff' === $proxy ) { $sources[] = array( 'HTTP_CLOUDFRONT_VIEWER_COUNTRY', 'CloudFront' ); $sources[] = array( 'HTTP_GEOIP_COUNTRY_CODE', __( 'proxy', 'sidcraft-botvanguard' ) ); }
 		foreach ( $sources as $s ) {
@@ -29,9 +30,15 @@ class Botvanguard_Geo {
 		return array( $c, '' === $c ? '' : __( 'country database', 'sidcraft-botvanguard' ) );
 	}
 
+	/** Did this request reach the server through the proxy the owner chose (by its address)? */
+	private static function via_trusted_proxy( $proxy ) {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return Botvanguard_Ranges::is_trusted_proxy( $remote, (string) $proxy, Botvanguard_Guard::trusted_proxies() );
+	}
+
 	/** Cloudflare marks Tor visitors with the pseudo country T1. */
 	public static function cloudflare_tor() {
-		return 'cloudflare' === Botvanguard_Settings::get( 'proxy' ) && isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) && 'T1' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) );
+		return 'cloudflare' === Botvanguard_Settings::get( 'proxy' ) && self::via_trusted_proxy( 'cloudflare' ) && isset( $_SERVER['HTTP_CF_IPCOUNTRY'] ) && 'T1' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) );
 	}
 
 	public static function country( $ip ) {

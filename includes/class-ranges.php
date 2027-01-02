@@ -86,6 +86,15 @@ class Botvanguard_Ranges {
 		return $remote;
 	}
 
+	/** Did this request really come through a proxy we trust? Only then are the proxy's headers (visitor address, country) believed. */
+	public static function is_trusted_proxy( $remote, $mode, array $trusted = array() ) {
+		$remote = trim( (string) $remote );
+		if ( ! filter_var( $remote, FILTER_VALIDATE_IP ) || ! in_array( $mode, array( 'cloudflare', 'xff' ), true ) ) { return false; }
+		$cf    = self::cloudflare();
+		$trust = $trusted ? $trusted : array_merge( 'cloudflare' === $mode ? $cf : array(), self::private_ranges() );
+		return self::in_list( $remote, $trust ) || ( 'cloudflare' === $mode && self::in_list( $remote, $cf ) );
+	}
+
 	/** Is $ip inside any entry of a list of text lines? */
 	public static function in_list( $ip, array $lines ) {
 		$a = self::pack( $ip );

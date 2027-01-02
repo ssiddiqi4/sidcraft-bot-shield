@@ -101,7 +101,7 @@ class Botvanguard_Ddos {
 			foreach ( $g['bots'] as $tok => $info ) {
 				if ( '' === $tok || false === strpos( $ual, $tok ) ) { continue; }
 				$suffixes = $info[1];
-				if ( is_array( $suffixes ) && '' !== $ip ) { return 'fail' !== Botvanguard_Verify::check( $ip, $suffixes ); }
+				if ( is_array( $suffixes ) && '' !== $ip ) { return in_array( Botvanguard_Verify::check( $ip, $suffixes ), array( 'pass', 'unknown' ), true ); } // no DNS lookup unless the owner turned it on: a visitor who only claims to be a search engine gets no exemption.
 				return true;
 			}
 		}
